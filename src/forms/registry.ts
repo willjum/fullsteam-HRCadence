@@ -1,0 +1,78 @@
+import type { SubmissionTypeConfig, FormStep } from "../types/formConfig";
+import { QUESTIONS } from "../lib/constants";
+
+// The six HR-topic questions + additional context, as form steps.
+// `required` differs between the two types — Monthly requires all six
+// (managers type "N/A" when nothing to report; flags are AI-derived by
+// MEANING, not presence), Mid-month makes everything optional.
+function questionSteps(required: boolean): FormStep[] {
+  const q = Object.fromEntries(QUESTIONS.map((x) => [x.id, x.full]));
+  return [
+    {
+      title: "Operations & Communication",
+      fields: [
+        { id: "hrResponseDelays", label: q.hrResponseDelays, type: "textarea", required },
+        { id: "sopUpdates", label: q.sopUpdates, type: "textarea", required },
+      ],
+    },
+    {
+      title: "Employee Events & HR Topics",
+      fields: [
+        { id: "protectedLeave", label: q.protectedLeave, type: "textarea", required },
+        { id: "exitInterview", label: q.exitInterview, type: "textarea", required },
+      ],
+    },
+    {
+      title: "HR Support & Feedback",
+      fields: [
+        { id: "supportNeeded", label: q.supportNeeded, type: "textarea", required },
+        { id: "recurringQuestions", label: q.recurringQuestions, type: "textarea", required },
+      ],
+    },
+    {
+      title: "Anything else",
+      fields: [
+        { id: "additionalContext", label: q.additionalContext, type: "textarea", required: false },
+      ],
+    },
+  ];
+}
+
+export const TYPES: SubmissionTypeConfig[] = [
+  {
+    id: "monthly_update",
+    label: "Full Monthly Update",
+    description:
+      "The full monthly report on your territory — all six topics (enter “N/A” where there's nothing to report).",
+    onePerMonth: true,
+    steps: questionSteps(true),
+  },
+  {
+    id: "mid_month",
+    label: "Mid-Month Update",
+    description:
+      "A lighter check-in between monthly updates — answer only what's relevant.",
+    onePerMonth: false,
+    steps: questionSteps(false),
+  },
+];
+
+export function getType(id: string): SubmissionTypeConfig {
+  return TYPES.find((t) => t.id === id) ?? TYPES[0];
+}
+
+/** Reporting-month options: every month of the current year, value "YYYY-MM". */
+export function reportingMonthOptions(): { value: string; label: string }[] {
+  const year = new Date().getFullYear();
+  return Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(year, i, 1);
+    return {
+      value: `${year}-${String(i + 1).padStart(2, "0")}`,
+      label: d.toLocaleString("en-US", { month: "long", year: "numeric" }),
+    };
+  });
+}
+
+export function currentReportingMonth(): string {
+  return new Date().toISOString().slice(0, 7);
+}

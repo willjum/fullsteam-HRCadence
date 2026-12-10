@@ -1,0 +1,31 @@
+import type { ThemeTokens } from "../theme/themes";
+import { Status, STATUS_LABELS } from "./constants";
+
+/** THE one status → color system. Every screen (feed pills, drawer badge,
+ *  drawer action buttons, analytics) reads from here so colors are identical
+ *  everywhere. Glass bg + hue-matched text from the badge token pairs. */
+export function statusMeta(
+  theme: ThemeTokens,
+  status: Status
+): { label: string; bg: string; text: string } {
+  const map: Record<Status, { bg: string; text: string }> = {
+    pending: { bg: theme.badgePendingBg, text: theme.badgePendingText },
+    in_review: { bg: theme.badgeTravelBg, text: theme.badgeTravelText },
+    follow_up: { bg: theme.badgeShippingBg, text: theme.badgeShippingText },
+    resolved: { bg: theme.badgeApprovedBg, text: theme.badgeApprovedText },
+  };
+  return { label: STATUS_LABELS[status], ...map[status] };
+}
+
+/** Relative time for timeline entries — "7m ago", "3h ago", "2d ago". */
+export function relTime(iso: string): string {
+  const ms = Date.now() - new Date(iso).getTime();
+  const min = Math.floor(ms / 60_000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min}m ago`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `${h}h ago`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `${d}d ago`;
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}

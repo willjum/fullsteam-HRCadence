@@ -1,0 +1,102 @@
+rules_version = '2';
+
+// HrCadence — HR Territory Updates Dashboard
+// Territory scoping is enforced HERE (HR data is sensitive), not just client-side.
+// Roles: admin (all + user mgmt), executive (all, notes/status), hr (assigned
+// territories + own), submitter (own only). Roles live in users/{email}.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Identity helpers ────────────────────────────────────────────────
+    function isSignedIn() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower().matches(
+             '.*@(fullsteamstaffing[.]com|atrainstaffing[.]com|fssstaffing[.]com|fsstaffing[.]com|jolietstaffing[.]biz|laceytrainstaffing[.]com|lonestarstaffing[.]biz)'
+           );
+    }
+    function me() {
+      return request.auth.token.email.lower();
+    }
+    function isProvisioned() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(me()))
+        && myDoc().active == true; // deactivated users lose ALL access
+    }
+    function myDoc() {
+      return get(/databases/$(database)/documents/users/$(me())).data;
+    }
+    function hasRole(r) {
+      return isProvisioned() && myDoc().role == r;
+    }
+    function isAdmin() { return hasRole('admin'); }
+    function isExecutive() { return hasRole('executive'); }
+    function isHr() { return hasRole('hr'); }
+    function validRole() {
+      return request.resource.data.role in ['admin', 'executive', 'hr', 'submitter'];
+    }
+    function validStatus() {
+      return request.resource.data.status in ['pending', 'in_review', 'follow_up', 'resolved'];
+    }
+
+    // ── users ───────────────────────────────────────────────────────────
+    match /users/{email} {
+      // Anyone signed in may read their OWN doc (role resolution at login);
+      // only admins may read the full list or anyone else's doc.
+      allow get: if isSignedIn() && (me() == email || isAdmin());
+      allow list: if isAdmin();
+      // Only admins manage users. Nobody can grant themselves admin:
+      // an admin editing their OWN doc must keep role == 'admin'.
+      // Role values are validated so a typo can't silently brick an account.
+      allow create: if isAdmin() && me() != email && validRole();
+      allow delete: if isAdmin() && me() != email;
+      allow update: if isAdmin() && validRole()
+        && (me() != email || request.resource.data.role == 'admin');
+    }
+
+    // ── submissions ─────────────────────────────────────────────────────
+    match /submissions/{id} {
+      allow get, list: if isAdmin() || isExecutive()
+        || (isHr() && (resource.data.territory in myDoc().territories
+                       || resource.data.submittedBy == me()))
+        || (isProvisioned() && resource.data.submittedBy == me());
+
+      // Any provisioned user may submit — as themselves, starting at pending,
+      // with a known type and a non-empty territory. AI-owned fields
+      // (aiSummary, flags) must be ABSENT and urgent false — only the Cloud
+      // Function (Admin SDK) writes those. Notes start empty (no forged
+      // attribution). Users with an ownTerritory submit for it and nothing else.
+      allow create: if isProvisioned()
+        && request.resource.data.submittedBy == me()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.type in ['monthly_update', 'mid_month']
+        && request.resource.data.territory is string
+        && request.resource.data.territory.size() > 0
+        && !request.resource.data.keys().hasAny(['aiSummary', 'flags'])
+        && request.resource.data.urgent == false
+        && request.resource.data.notes is list
+        && request.resource.data.notes.size() == 0
+        && (isAdmin()
+            || !('ownTerritory' in myDoc())
+            || request.resource.data.territory == myDoc().ownTerritory);
+
+      // Review actions (status, notes) — admin/executive anywhere, hr in scope.
+      // Non-admins may only touch status/notes/updatedAt (formData, flags,
+      // aiSummary, submittedBy etc. stay immutable; the AI Cloud Function
+      // writes via the Admin SDK, which bypasses rules). Status must stay in
+      // the vocabulary and notes are append-only (can't erase history).
+      allow update: if isAdmin()
+        || ((isExecutive()
+              || (isHr() && resource.data.territory in myDoc().territories))
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['status', 'notes', 'updatedAt'])
+            && validStatus()
+            && request.resource.data.notes.size() >= resource.data.notes.size());
+
+      allow delete: if isAdmin();
+    }
+
+    // Everything else: denied.
+  }
+}

@@ -1,0 +1,512 @@
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap");
+
+
+/* Monthly Pulse sign-in (Figma Make export) — scoped to .cadence-root so it
+   never bleeds into the themed app after sign-in. */
+@layer components {
+  .cadence-root {
+    min-height: 100svh;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    --cadence-bg: #0b0d12;
+    --cadence-text: #f0f0f2;
+    --cadence-muted: #a0a6b3;
+    --cadence-quiet: #818997;
+    --cadence-ember: #e8707b;
+    --cadence-rule: #222630;
+    --cadence-display: "Space Grotesk", "Inter", sans-serif;
+    --cadence-code: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    background: var(--cadence-bg);
+    color: var(--cadence-text);
+    font-family: "Inter", sans-serif;
+  }
+
+  .cadence-root :where(a, button):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 960px) {
+    .cadence-root {
+      overflow-x: clip;
+    }
+  }
+  .cadence-shell {
+    width: min(100% - 2 * clamp(24px, 3.9vw, 64px), 1440px);
+  }
+
+  .cadence-header {
+    min-height: 84px;
+    border-bottom: 1px solid var(--cadence-rule);
+  }
+
+  .cadence-mark {
+    border: 1px solid #323743;
+    border-radius: 11px;
+    background: #151820;
+    color: #ebecef;
+  }
+
+  .cadence-wordmark {
+    font: 700 1.375rem/1 var(--cadence-display);
+    letter-spacing: -0.045em;
+  }
+
+  .cadence-mono {
+    font-family: var(--cadence-code);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.085em;
+    text-transform: uppercase;
+  }
+
+  .cadence-brand-caption {
+    margin-top: 5px;
+    color: var(--cadence-quiet);
+    font-size: 0.5625rem;
+    letter-spacing: 0.13em;
+  }
+
+  .cadence-workspace {
+    color: var(--cadence-muted);
+  }
+
+  .cadence-workspace svg {
+    color: var(--cadence-quiet);
+  }
+
+  .cadence-main {
+    grid-template-columns: minmax(0, 0.635fr) minmax(0, 1fr);
+    gap: clamp(32px, 4vw, 64px);
+    padding-block: clamp(40px, 6svh, 76px);
+  }
+
+  .cadence-intro {
+    padding-inline-start: clamp(0px, 1.15vw, 18px);
+  }
+
+  .cadence-eyebrow {
+    margin-bottom: 22px;
+    color: #a9aebb;
+    letter-spacing: 0.14em;
+  }
+
+  .cadence-eyebrow span {
+    width: 19px;
+    height: 1px;
+    background: #6a7280;
+  }
+
+  .cadence-title {
+    font: 600 clamp(2.625rem, 4.6vw, 4.5rem)/0.995 var(--cadence-display);
+    letter-spacing: -0.075em;
+  }
+
+  .cadence-title-last {
+    color: #a5aab6;
+  }
+
+  .cadence-summary {
+    max-width: 365px;
+    margin-top: 23px;
+    color: var(--cadence-muted);
+    font-size: 0.9375rem;
+    line-height: 1.65;
+  }
+
+  .cadence-card {
+    max-width: 430px;
+    margin-top: 31px;
+    padding: 24px;
+    border: 1px solid #2a303b;
+    border-radius: 15px;
+    background: #13161d;
+    box-shadow:
+      0 16px 35px #0004,
+      inset 0 1px #ffffff04;
+  }
+
+  .cadence-card h2 {
+    font: 600 1.5rem/1.15 var(--cadence-display);
+    letter-spacing: -0.045em;
+  }
+
+  .cadence-card-intro {
+    margin-top: 6px;
+    color: var(--cadence-muted);
+    font-size: 0.8125rem;
+    line-height: 1.45;
+  }
+
+  .cadence-google {
+    min-height: 47px;
+    margin-top: 20px;
+    padding: 9px 37px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: #eeeff1;
+    color: #191c24;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: center;
+    transition:
+      background-color 180ms ease,
+      transform 180ms ease;
+  }
+
+  .cadence-google > svg {
+    flex-shrink: 0;
+  }
+
+  .cadence-google:hover {
+    background-color: #f3b8be;
+  }
+
+  .cadence-google:active {
+    transform: translateY(1px);
+  }
+
+  .cadence-google:focus-visible {
+    outline: 2px solid var(--cadence-ember);
+    outline-offset: 3px;
+  }
+
+  .cadence-button-arrow {
+    right: 13px;
+    opacity: 0.72;
+  }
+
+  .cadence-policy {
+    margin-top: 17px;
+    padding-top: 15px;
+    border-top: 1px solid #272c35;
+    color: var(--cadence-muted);
+    font-size: 0.7175rem;
+    line-height: 1.6;
+  }
+
+  .cadence-policy svg,
+  .cadence-policy p + p {
+    color: var(--cadence-quiet);
+  }
+
+  .cadence-map {
+    overflow: hidden;
+    border: 1px solid #242933;
+    border-radius: 14px;
+    background: #0e1117;
+  }
+
+  .cadence-map-header,
+  .cadence-map-footer {
+    min-height: 60px;
+    padding-inline: clamp(16px, 1.7vw, 28px);
+  }
+
+  .cadence-map-header {
+    border-bottom: 1px solid #21252e;
+  }
+
+  .cadence-map-index {
+    display: grid;
+    width: 26px;
+    height: 24px;
+    place-items: center;
+    border: 1px solid #2b313c;
+    border-radius: 5px;
+    color: var(--cadence-quiet);
+    font-size: 0.625rem;
+    letter-spacing: 0;
+  }
+
+  .cadence-map-title {
+    color: #d2d5dc;
+    letter-spacing: 0.115em;
+  }
+
+  .cadence-node-count {
+    color: var(--cadence-muted);
+    font-size: 0.625rem;
+    white-space: nowrap;
+  }
+
+  .cadence-node-count span,
+  .cadence-footer-label span {
+    width: 5px;
+    height: 5px;
+    border: 1px solid #7f8794;
+    border-radius: 1px;
+  }
+
+  .cadence-orbits {
+    stroke: #232833;
+    stroke-width: 0.8;
+  }
+
+  .cadence-crosshairs {
+    stroke: #333945;
+    stroke-width: 0.85;
+  }
+
+  .cadence-traces {
+    stroke: #363d49;
+    stroke-width: 1;
+  }
+
+  .cadence-junctions {
+    fill: #10131a;
+    stroke: #565f6d;
+    stroke-width: 0.9;
+  }
+
+  .cadence-tile {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: cadence-lift 12s ease-in-out var(--tile-delay) infinite;
+  }
+
+  .cadence-tile-base {
+    fill: #171b23;
+    stroke: #353d49;
+    stroke-width: 1;
+  }
+
+  .cadence-tile-baseline {
+    stroke: #262c37;
+    stroke-width: 0.75;
+  }
+
+  .cadence-tile-wave {
+    stroke: #697485;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.15;
+  }
+
+  .cadence-tile-label {
+    fill: #a9afbc;
+    font-size: 9.5px;
+  }
+
+  .cadence-tile-dot {
+    fill: #778293;
+  }
+
+  .cadence-tile-warm {
+    opacity: 0;
+    animation: cadence-report 12s ease-in-out var(--tile-delay) infinite;
+  }
+
+  .cadence-tile-warm rect {
+    fill: #27191f;
+    stroke: #c65f6b;
+    stroke-width: 1.15;
+  }
+
+  .cadence-tile-warm path {
+    stroke: var(--cadence-ember);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.3;
+  }
+
+  .cadence-tile-warm circle {
+    fill: var(--cadence-ember);
+  }
+
+  .cadence-pulse-ring {
+    opacity: 0;
+    stroke: var(--cadence-ember);
+    vector-effect: non-scaling-stroke;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: cadence-ring 12s cubic-bezier(0.2, 0.55, 0.32, 1) -5.05s infinite;
+  }
+
+  .cadence-map-footer {
+    min-height: 54px;
+    border-top: 1px solid #21252e;
+    color: var(--cadence-muted);
+    font-size: 0.71875rem;
+  }
+
+  .cadence-legend-node {
+    width: 9px;
+    height: 9px;
+    border: 1px solid #687182;
+    border-radius: 2px;
+    background: #171b23;
+  }
+
+  .cadence-legend-pulse {
+    width: 8px;
+    height: 8px;
+    border: 1px solid var(--cadence-ember);
+    border-radius: 100%;
+  }
+
+  .cadence-cycle {
+    color: var(--cadence-quiet);
+    font-size: 0.625rem;
+  }
+
+  .cadence-footer {
+    min-height: 69px;
+    padding-block: 16px;
+    border-top: 1px solid var(--cadence-rule);
+    color: var(--cadence-quiet);
+    font-size: 0.75rem;
+  }
+
+  .cadence-footer a {
+    margin-inline-start: 4px;
+    color: #c3c8d2;
+    text-underline-offset: 3px;
+    overflow-wrap: anywhere;
+  }
+
+  .cadence-footer a:hover {
+    text-decoration: underline;
+  }
+
+  .cadence-footer-label {
+    font-size: 0.625rem;
+  }
+
+  @media (max-width: 960px) {
+    .cadence-main {
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: center;
+      padding-block: clamp(46px, 7svh, 80px);
+    }
+
+    .cadence-intro {
+      width: min(100%, 460px);
+      padding-inline-start: 0;
+    }
+
+    .cadence-title {
+      font-size: clamp(2.75rem, 8vw, 4.25rem);
+    }
+
+    .cadence-card {
+      max-width: none;
+    }
+
+    .cadence-map {
+      position: absolute;
+      top: 48%;
+      left: 57%;
+      width: max(680px, 104%);
+      transform: translate(-50%, -50%);
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      opacity: 0.24;
+    }
+
+    .cadence-map-header,
+    .cadence-map-footer {
+      display: none;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .cadence-header {
+      min-height: 72px;
+    }
+
+    .cadence-workspace {
+      max-width: 103px;
+      font-size: 0.5625rem;
+      line-height: 1.4;
+    }
+
+    .cadence-workspace svg {
+      flex-shrink: 0;
+    }
+
+    .cadence-eyebrow {
+      margin-bottom: 17px;
+    }
+
+    .cadence-title {
+      font-size: clamp(2.42rem, 11.8vw, 3.45rem);
+    }
+
+    .cadence-summary {
+      margin-top: 19px;
+      font-size: 0.875rem;
+    }
+
+    .cadence-card {
+      margin-top: 25px;
+      padding: 19px;
+    }
+
+    .cadence-map {
+      top: 59%;
+    }
+
+    .cadence-footer {
+      min-height: 62px;
+    }
+
+    .cadence-footer-label {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cadence-tile,
+    .cadence-tile-warm,
+    .cadence-pulse-ring {
+      animation: none;
+    }
+
+    .cadence-territory[data-territory="07"] .cadence-tile-warm {
+      opacity: 1;
+    }
+  }
+}
+
+/* Each node gets 0.8s of the 12s loop; the ring takes the final 2.4s. */
+@keyframes cadence-report {
+  0%,
+  6.6667%,
+  100% {
+    opacity: 0;
+  }
+  2.2%,
+  3.2% {
+    opacity: 1;
+  }
+}
+
+@keyframes cadence-lift {
+  0%,
+  6.6667%,
+  100% {
+    transform: translateY(0);
+  }
+  2.2%,
+  3.2% {
+    transform: translateY(-1.5px);
+  }
+}
+
+@keyframes cadence-ring {
+  0%,
+  80% {
+    opacity: 0;
+    transform: scale(0.16);
+  }
+  83.5% {
+    opacity: 0.53;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}

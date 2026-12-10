@@ -1,0 +1,373 @@
+import { useEffect, useMemo, useState } from "react";
+import { collection, getDocs, query, where } from "firebase/firestore";
+import { db } from "../lib/firebase";
+import { useAuth } from "../lib/auth";
+import { useTheme } from "../theme/ThemeContext";
+import { TERRITORIES } from "../lib/constants";
+import { createSubmission, monthLabel } from "../lib/submissions";
+import { isFieldVisible } from "../types/formConfig";
+import {
+  currentReportingMonth,
+  getType,
+  reportingMonthOptions,
+  TYPES,
+} from "./registry";
+import FieldInput from "./FieldInput";
+import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
+
+export default function FormModal({ onClose }: { onClose: () => void }) {
+  const { theme } = useTheme();
+  const { appUser } = useAuth();
+
+  const [typeId, setTypeId] = useState<string>("monthly_update");
+  const [territory, setTerritory] = useState(appUser?.ownTerritory ?? "");
+  const [reportingMonth, setReportingMonth] = useState(currentReportingMonth());
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [step, setStep] = useState(0); // 0 = Basics, then config.steps
+  const [touchedNext, setTouchedNext] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const config = getType(typeId);
+  const totalSteps = config.steps.length + 1;
+  const territoryLocked = Boolean(appUser?.ownTerritory);
+
+  // Close on Escape
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const stepFields = useMemo(
+    () =>
+      step === 0
+        ? []
+        : config.steps[step - 1].fields.filter((f) => isFieldVisible(f, values)),
+    [step, config, values]
+  );
+
+  const basicsValid = territory !== "" && reportingMonth !== "";
+  const stepValid =
+    step === 0
+      ? basicsValid
+      : stepFields.every((f) => !f.required || (values[f.id] ?? "").trim() !== "");
+
+  const next = async () => {
+    setTouchedNext(true);
+    if (!stepValid) return;
+    setError(null);
+
+    // Leaving Basics on a one-per-month type → dedupe check.
+    if (step === 0 && config.onePerMonth && appUser) {
+      const snap = await getDocs(
+        query(collection(db, "submissions"), where("submittedBy", "==", appUser.email))
+      );
+      const dup = snap.docs.some((d) => {
+        const s = d.data();
+        return (
+          s.type === config.id &&
+          s.territory === territory &&
+          s.reportingMonth === reportingMonth
+        );
+      });
+      if (dup) {
+        setError(
+          `A ${config.label} for ${territory} — ${monthLabel(reportingMonth)} was already submitted. Use a Mid-Month Update to add more this month.`
+        );
+        return;
+      }
+    }
+
+    setTouchedNext(false);
+    setStep((s) => Math.min(s + 1, totalSteps - 1));
+  };
+
+  const submit = async () => {
+    setTouchedNext(true);
+    if (!stepValid || !appUser) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const formData: Record<string, string> = {};
+      for (const st of config.steps)
+        for (const f of st.fields)
+          if (isFieldVisible(f, values) && (values[f.id] ?? "").trim() !== "")
+            formData[f.id] = values[f.id].trim();
+      await createSubmission(appUser, {
+        type: config.id,
+        territory,
+        reportingMonth,
+        formData,
+      });
+      setDone(true);
+    } catch (e: any) {
+      setError(e?.message ?? "Submission failed — try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const selectStyle = {
+    background: theme.selectBg,
+    border: `1px solid ${theme.selectBorder}`,
+    color: theme.selectColor,
+  };
+
+  return (
+    <>
+      <div
+        className="fixed inset-0 z-40"
+        style={{ background: "rgba(0,0,0,0.45)" }}
+        onClick={onClose}
+      />
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+        <div
+          className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl pointer-events-auto overflow-hidden"
+          style={{
+            background: theme.drawerBg,
+            border: `1px solid ${theme.drawerBorder}`,
+            boxShadow: theme.drawerShadow,
+          }}
+        >
+          {/* Header */}
+          <div
+            className="flex items-center justify-between px-6 py-4 shrink-0"
+            style={{ borderBottom: `1px solid ${theme.drawerHeaderBorder}` }}
+          >
+            <div>
+              <h2 className="font-semibold" style={{ color: theme.drawerTitle }}>
+                {done ? "Update submitted" : "New Update"}
+              </h2>
+              {!done && (
+                <p className="text-xs mt-0.5" style={{ color: theme.drawerMeta }}>
+                  Step {step + 1} of {totalSteps} ·{" "}
+                  {step === 0 ? "Basics" : config.steps[step - 1].title}
+                </p>
+              )}
+            </div>
+            <button
+              aria-label="Close"
+              onClick={onClose}
+              className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
+              style={{
+                background: theme.drawerCloseBg,
+                border: `1px solid ${theme.drawerCloseBorder}`,
+                color: theme.drawerCloseColor,
+              }}
+            >
+              <X size={15} />
+            </button>
+          </div>
+
+          {/* Body */}
+          <div className="flex-1 overflow-y-auto p-6">
+            {done ? (
+              <div className="flex flex-col items-center text-center gap-3 py-8">
+                <div
+                  className="w-12 h-12 rounded-full flex items-center justify-center"
+                  style={{ background: theme.approveBtnBg, border: `1px solid ${theme.approveBtnBorder}` }}
+                >
+                  <Check size={22} style={{ color: theme.approveBtnColor }} />
+                </div>
+                <h3 className="font-semibold" style={{ color: theme.panelTitle }}>
+                  {config.label} — {territory}
+                </h3>
+                <p className="text-sm max-w-sm" style={{ color: theme.emptySub }}>
+                  Submitted for {monthLabel(reportingMonth)}. HR will review it;
+                  an AI summary is generated automatically.
+                </p>
+              </div>
+            ) : step === 0 ? (
+              <div className="flex flex-col gap-5">
+                {/* Type */}
+                <div>
+                  <label className="block text-sm font-medium mb-2" style={{ color: theme.drawerDetailKey }}>
+                    Submission type
+                  </label>
+                  <div className="flex flex-col gap-2">
+                    {TYPES.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setTypeId(t.id)}
+                        className="text-left rounded-xl p-4 cursor-pointer"
+                        style={
+                          typeId === t.id
+                            ? {
+                                background: theme.navActiveBg,
+                                border: `1px solid ${theme.navActiveBorder}`,
+                              }
+                            : {
+                                background: theme.panelBg,
+                                border: `1px solid ${theme.panelBorder}`,
+                              }
+                        }
+                      >
+                        <div
+                          className="text-sm font-medium"
+                          style={{ color: typeId === t.id ? theme.navActiveText : theme.rowTitle }}
+                        >
+                          {t.label}
+                        </div>
+                        <div className="text-xs mt-0.5" style={{ color: theme.emptySub }}>
+                          {t.description}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Territory */}
+                <div>
+                  <label className="block text-sm font-medium mb-2" style={{ color: theme.drawerDetailKey }}>
+                    Territory
+                  </label>
+                  <select
+                    value={territory}
+                    onChange={(e) => setTerritory(e.target.value)}
+                    disabled={territoryLocked}
+                    className="w-full text-sm rounded-xl px-3 py-2.5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-70"
+                    style={selectStyle}
+                  >
+                    <option value="">— select territory —</option>
+                    {TERRITORIES.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                  {territoryLocked && (
+                    <p className="text-xs mt-1" style={{ color: theme.emptySub }}>
+                      Locked to your territory.
+                    </p>
+                  )}
+                  {touchedNext && territory === "" && (
+                    <p className="text-xs mt-1" style={{ color: theme.urgentAlertText }}>
+                      Select a territory.
+                    </p>
+                  )}
+                </div>
+
+                {/* Reporting month */}
+                <div>
+                  <label className="block text-sm font-medium mb-2" style={{ color: theme.drawerDetailKey }}>
+                    Reporting month
+                  </label>
+                  <select
+                    value={reportingMonth}
+                    onChange={(e) => setReportingMonth(e.target.value)}
+                    className="w-full text-sm rounded-xl px-3 py-2.5 cursor-pointer"
+                    style={selectStyle}
+                  >
+                    {reportingMonthOptions().map((m) => (
+                      <option key={m.value} value={m.value}>{m.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-6">
+                {stepFields.map((f) => {
+                  const invalid = touchedNext && !!f.required && (values[f.id] ?? "").trim() === "";
+                  return (
+                    <div key={f.id}>
+                      <label className="block text-sm font-medium mb-2 leading-snug" style={{ color: theme.drawerDetailKey }}>
+                        {f.label}
+                        {!f.required && (
+                          <span className="ml-1 font-normal" style={{ color: theme.emptySub }}>
+                            (optional)
+                          </span>
+                        )}
+                      </label>
+                      <FieldInput
+                        field={f}
+                        value={values[f.id] ?? ""}
+                        onChange={(v) => setValues((prev) => ({ ...prev, [f.id]: v }))}
+                        invalid={invalid}
+                      />
+                      {invalid && (
+                        <p className="text-xs mt-1" style={{ color: theme.urgentAlertText }}>
+                          Required — enter “N/A” if there's nothing to report.
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {error && (
+              <p
+                className="text-sm mt-4 rounded-xl p-3"
+                style={{
+                  background: theme.urgentAlertBg,
+                  border: `1px solid ${theme.urgentAlertBorder}`,
+                  color: theme.urgentAlertText,
+                }}
+              >
+                {error}
+              </p>
+            )}
+          </div>
+
+          {/* Footer */}
+          <div
+            className="flex items-center justify-between px-6 py-4 shrink-0"
+            style={{ borderTop: `1px solid ${theme.drawerActionBorder}` }}
+          >
+            {done ? (
+              <button
+                onClick={onClose}
+                className="ml-auto text-sm rounded-lg px-4 py-2 font-medium cursor-pointer"
+                style={{ background: theme.ctaBg, border: `1px solid ${theme.ctaBorder}`, color: theme.ctaText }}
+              >
+                Done
+              </button>
+            ) : (
+              <>
+                <button
+                  onClick={() => {
+                    setTouchedNext(false);
+                    setStep((s) => Math.max(0, s - 1));
+                  }}
+                  disabled={step === 0}
+                  className="flex items-center gap-1.5 text-sm rounded-lg px-3 py-2 cursor-pointer disabled:opacity-40"
+                  style={{ background: theme.clearBg, border: `1px solid ${theme.clearBorder}`, color: theme.clearText }}
+                >
+                  <ChevronLeft size={14} /> Back
+                </button>
+                <div className="flex items-center gap-1.5">
+                  {Array.from({ length: totalSteps }, (_, i) => (
+                    <div
+                      key={i}
+                      className="w-1.5 h-1.5 rounded-full"
+                      style={{ background: i <= step ? theme.navActiveBarColor : theme.progressTrackBg }}
+                    />
+                  ))}
+                </div>
+                {step < totalSteps - 1 ? (
+                  <button
+                    onClick={next}
+                    className="flex items-center gap-1.5 text-sm rounded-lg px-4 py-2 font-medium cursor-pointer"
+                    style={{ background: theme.ctaBg, border: `1px solid ${theme.ctaBorder}`, color: theme.ctaText }}
+                  >
+                    Next <ChevronRight size={14} />
+                  </button>
+                ) : (
+                  <button
+                    onClick={submit}
+                    disabled={submitting}
+                    className="flex items-center gap-1.5 text-sm rounded-lg px-4 py-2 font-medium cursor-pointer disabled:opacity-60"
+                    style={{ background: theme.approveBtnBg, border: `1px solid ${theme.approveBtnBorder}`, color: theme.approveBtnColor }}
+                  >
+                    {submitting ? "Submitting…" : "Submit update"}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
