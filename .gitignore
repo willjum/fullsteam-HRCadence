@@ -74,3 +74,6 @@ dist/
 .env.*.local
 
 .DS_Store
+
+# internal build log — not published
+CLAUDE.md
