@@ -1,6 +1,7 @@
 import { useTheme } from "../../theme/ThemeContext";
 import { FLAG_LABELS } from "../../lib/constants";
 import { deriveTitle, TYPE_LABELS } from "../../lib/submissions";
+import { typeMeta } from "../../lib/status";
 import type { Submission } from "../../types/models";
 import StatusBadge from "./StatusBadge";
 import { initials } from "../../lib/users";
@@ -79,11 +80,9 @@ export default function SubmissionCard({
           <span
             className="inline-block text-xs font-medium rounded-full px-2.5 py-1"
             style={{
-              background: s.type === "monthly_update" ? theme.badgePurchaseBg : theme.badgeEquipmentBg,
-              color: s.type === "monthly_update" ? theme.badgePurchaseText : theme.badgeEquipmentText,
-              border: `1px solid color-mix(in srgb, ${
-                s.type === "monthly_update" ? theme.badgePurchaseText : theme.badgeEquipmentText
-              } 25%, transparent)`,
+              background: typeMeta(theme, s.type).bg,
+              color: typeMeta(theme, s.type).text,
+              border: `1px solid color-mix(in srgb, ${typeMeta(theme, s.type).text} 25%, transparent)`,
             }}
           >
             {TYPE_LABELS[s.type]}

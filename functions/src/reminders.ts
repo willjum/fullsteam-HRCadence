@@ -1,28 +1,17 @@
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { defineSecret, defineString } from "firebase-functions/params";
 import * as logger from "firebase-functions/logger";
 import { getFirestore } from "firebase-admin/firestore";
-import * as nodemailer from "nodemailer";
-
-// SMTP config — host/port/from prompted at first deploy (stored in functions/.env),
-// user + password in Secret Manager (reused from the Purchasing setup).
-const SMTP_HOST = defineString("SMTP_HOST");
-const SMTP_PORT = defineString("SMTP_PORT", { default: "465" });
-const MAIL_FROM = defineString("MAIL_FROM", {
-  description: "From header, e.g. \"HrCadence <no-reply@fullsteamstaffing.com>\"",
-});
-const APP_URL = defineString("APP_URL", { default: "https://hrcadence.web.app" });
-/** TESTING: when non-empty, ALL mail is redirected to this address (subjects
- *  get a [TEST] prefix showing the real recipient). Empty = normal sending.
- *  Set/clear in functions/.env → MAIL_OVERRIDE_TO=... and redeploy. */
-const MAIL_OVERRIDE_TO = defineString("MAIL_OVERRIDE_TO", { default: "" });
-const SMTP_USER = defineSecret("SMTP_USER");
-const SMTP_PASS = defineSecret("SMTP_PASS");
-
-function monthLabel(ym: string): string {
-  const [y, m] = ym.split("-").map(Number);
-  return new Date(y, m - 1, 1).toLocaleString("en-US", { month: "long", year: "numeric" });
-}
+// SMTP config + transport shared with notifications.ts (params may only be
+// defined ONCE per codebase — all definitions live in mail.ts).
+import {
+  APP_URL,
+  MAIL_FROM,
+  MAIL_OVERRIDE_TO,
+  SMTP_PASS,
+  SMTP_USER,
+  makeTransport,
+  monthLabel,
+} from "./mail";
 
 /**
  * 25th of every month, 9:00 AM Pacific: remind territory managers who haven't
@@ -72,18 +61,7 @@ export const monthlyReminder = onSchedule(
 
     const outstanding = managers.filter((m) => !submitted.has(m.territory));
 
-    const port = Number(SMTP_PORT.value());
-    const transport = nodemailer.createTransport({
-      host: SMTP_HOST.value(),
-      port,
-      secure: port === 465,
-      requireTLS: port !== 465, // never fall back to plaintext auth on 587
-      auth: { user: SMTP_USER.value(), pass: SMTP_PASS.value() },
-      // Fail fast on an unreachable host instead of hanging 2min per send
-      connectionTimeout: 15_000,
-      greetingTimeout: 15_000,
-      socketTimeout: 30_000,
-    });
+    const transport = makeTransport();
 
     const override = MAIL_OVERRIDE_TO.value().trim();
     if (override) logger.warn("MAIL_OVERRIDE_TO active — all mail redirected", { override });

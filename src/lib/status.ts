@@ -17,6 +17,19 @@ export function statusMeta(
   return { label: STATUS_LABELS[status], ...map[status] };
 }
 
+/** ONE type → color system (feed badges, drawer, rework queue rails). */
+export function typeMeta(
+  theme: ThemeTokens,
+  type: "monthly_update" | "mid_month" | "urgent_flag"
+): { bg: string; text: string } {
+  const map = {
+    monthly_update: { bg: theme.badgePurchaseBg, text: theme.badgePurchaseText },
+    mid_month: { bg: theme.badgeEquipmentBg, text: theme.badgeEquipmentText },
+    urgent_flag: { bg: theme.badgeRejectedBg, text: theme.badgeRejectedText },
+  } as const;
+  return map[type];
+}
+
 /** Relative time for timeline entries — "7m ago", "3h ago", "2d ago". */
 export function relTime(iso: string): string {
   const ms = Date.now() - new Date(iso).getTime();

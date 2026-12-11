@@ -1,0 +1,184 @@
+import { onDocumentWritten } from "firebase-functions/v2/firestore";
+import * as logger from "firebase-functions/logger";
+import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import {
+  APP_URL,
+  SMTP_PASS,
+  SMTP_USER,
+  makeTransport,
+  monthLabel,
+  sendCardEmail,
+} from "./mail";
+
+const TYPE_LABELS: Record<string, string> = {
+  monthly_update: "Full Monthly Update",
+  mid_month: "Mid-Month Update",
+  urgent_flag: "Urgent Flag",
+};
+
+type RecipientKind = "reviewers" | "reviewers_admins" | "submitter";
+interface Evt {
+  kind: string;
+  recipients: RecipientKind;
+  subject: string;
+  intro: string;
+  quote?: { label: string; text: string };
+}
+
+/**
+ * TAB1-SUBMISSIONS.md notification matrix — diff-driven, ONE email per
+ * qualifying write, recipients derived server-side from the doc + users.
+ * Every send is echoed into the submission timeline (eventType "email_sent");
+ * that echo write matches no event below, so it cannot cascade.
+ */
+export const notifyOnSubmissionWrite = onDocumentWritten(
+  {
+    document: "submissions/{id}",
+    secrets: [SMTP_USER, SMTP_PASS],
+    timeoutSeconds: 120,
+  },
+  async (event) => {
+    const after = event.data?.after;
+    const before = event.data?.before;
+    if (!after?.exists) return; // deletions: nothing to say
+    const a = after.data()!;
+    const b = before?.exists ? before.data()! : null;
+    const id = event.params.id;
+
+    const notes: any[] = Array.isArray(a.notes) ? a.notes : [];
+    const newest = notes.length ? notes[notes.length - 1] : null;
+    const notesGrew = b ? notes.length > (Array.isArray(b.notes) ? b.notes.length : 0) : false;
+    // Loop guard: short-circuit ONLY when this write is our own echo (notes
+    // grew and the new tail is an email_sent entry). A note-less later write
+    // (e.g. the AI function setting urgent) must still be evaluated even
+    // though an old echo sits at the tail.
+    if (notesGrew && newest?.eventType === "email_sent") return;
+
+    const typeLabel = TYPE_LABELS[a.type] ?? String(a.type);
+    const title = `${monthLabel(a.reportingMonth)} — ${a.territory}`;
+
+    // ── Exactly one event per write, in priority order ──────────────────
+    let evt: Evt | null = null;
+    if (!b) {
+      evt =
+        a.type === "urgent_flag"
+          ? {
+              kind: "created_urgent",
+              recipients: "reviewers_admins",
+              subject: `[Urgent Flag] ${a.territory} — needs HR now`,
+              intro: `${a.submitterName} raised an Urgent Flag for ${a.territory}. This skipped the monthly cycle on purpose.`,
+              quote: a.formData?.urgentIssue
+                ? { label: "What's urgent", text: String(a.formData.urgentIssue).slice(0, 600) }
+                : undefined,
+            }
+          : {
+              kind: "created",
+              recipients: "reviewers",
+              subject: `[New Submission] ${title}`,
+              intro: `${a.submitterName} submitted a ${typeLabel}. The AI summary and issue flags will appear in the dashboard momentarily.`,
+            };
+    } else if (b.urgent !== true && a.urgent === true && a.type !== "urgent_flag") {
+      evt = {
+        kind: "ai_urgent",
+        recipients: "reviewers_admins",
+        subject: `[Urgent] ${title}`,
+        intro: `AI review flagged this ${typeLabel} as time-sensitive.`,
+        quote: a.aiSummary ? { label: "AI summary", text: String(a.aiSummary) } : undefined,
+      };
+    } else if (b.status !== "follow_up" && a.status === "follow_up") {
+      evt = {
+        kind: "follow_up",
+        recipients: "submitter",
+        subject: `HR has a question — ${title}`,
+        intro: `HR set your ${typeLabel} to Follow-Up and needs something from you. Reply directly in the dashboard.`,
+        quote:
+          newest?.content
+            ? { label: `From ${newest.author ?? "HR"}`, text: String(newest.content) }
+            : undefined,
+      };
+    } else if (b.status !== "resolved" && a.status === "resolved") {
+      evt = {
+        kind: "resolved",
+        recipients: "submitter",
+        subject: `Resolved — ${title}`,
+        intro: `Your ${typeLabel} has been reviewed and resolved. Nothing further is needed.`,
+      };
+    } else if (
+      notesGrew &&
+      newest?.eventType === "note" &&
+      newest?.author === a.submitterName &&
+      a.status !== "resolved"
+    ) {
+      evt = {
+        kind: "manager_reply",
+        recipients: "reviewers",
+        subject: `Manager replied — ${title}`,
+        intro: `${a.submitterName} replied on their ${typeLabel}.`,
+        quote: { label: `${a.submitterName} wrote`, text: String(newest.content ?? "") },
+      };
+    }
+    if (!evt) return;
+
+    // ── Recipients, server-derived (active users only) ───────────────────
+    const db = getFirestore();
+    const usersSnap = await db.collection("users").get();
+    const reviewers: string[] = [];
+    const admins: string[] = [];
+    const nameOf = new Map<string, string>();
+    usersSnap.forEach((d) => {
+      const u = d.data();
+      nameOf.set(d.id, String(u.displayName ?? d.id));
+      if (u.active === false) return;
+      if (u.role === "hr" && Array.isArray(u.territories) && u.territories.includes(a.territory))
+        reviewers.push(d.id);
+      if (u.role === "admin") admins.push(d.id);
+    });
+
+    let to: string[];
+    if (evt.recipients === "submitter") {
+      to = [String(a.submittedBy)];
+    } else {
+      to = [...reviewers];
+      if (evt.recipients === "reviewers_admins")
+        admins.forEach((e) => { if (!to.includes(e)) to.push(e); });
+      if (to.length === 0) to = [...admins]; // unassigned territory → admins fallback
+    }
+    if (!to.length) {
+      logger.warn("notify: no recipients", { id, kind: evt.kind, territory: a.territory });
+      return;
+    }
+
+    const sent = await sendCardEmail(makeTransport(), {
+      to,
+      subject: evt.subject,
+      intro: evt.intro,
+      rows: [
+        ["Territory", String(a.territory)],
+        ["Type", typeLabel],
+        ["Month", monthLabel(String(a.reportingMonth))],
+        ["Submitted by", String(a.submitterName ?? a.submittedBy)],
+        ["Status", String(a.status)],
+      ],
+      quote: evt.quote,
+      cta: { label: "View in HrCadence", url: `${APP_URL.value()}/#/submissions?submission=${id}` },
+    });
+    if (!sent) return; // failure logged in sendCardEmail; no echo, no retry storm
+
+    // ── Timeline echo — history lives in ONE place ───────────────────────
+    // NOTE: send happens BEFORE the echo; enabling retry on this function
+    // would risk double-sends (crash between send and echo replays the send).
+    // Display names, not emails, in the echo — the submitter can read it.
+    const names = to.map((e) => nameOf.get(e) ?? e).join(", ");
+    await after.ref.update({
+      notes: FieldValue.arrayUnion({
+        author: "HrCadence",
+        avatar: "HC",
+        content: `Emailed ${names} (${evt.kind.replace(/_/g, " ")})`,
+        eventType: "email_sent",
+        createdAt: new Date().toISOString(),
+      }),
+    });
+
+    logger.info("notify sent", { id, kind: evt.kind, recipients: to.length });
+  }
+);

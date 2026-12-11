@@ -185,4 +185,5 @@ export function deriveTitle(s: Submission): string {
 export const TYPE_LABELS: Record<Submission["type"], string> = {
   monthly_update: "Full Monthly",
   mid_month: "Mid-Month",
+  urgent_flag: "Urgent Flag",
 };

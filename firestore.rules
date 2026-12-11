@@ -70,7 +70,7 @@ service cloud.firestore {
       allow create: if isProvisioned()
         && request.resource.data.submittedBy == me()
         && request.resource.data.status == 'pending'
-        && request.resource.data.type in ['monthly_update', 'mid_month']
+        && request.resource.data.type in ['monthly_update', 'mid_month', 'urgent_flag']
         && request.resource.data.territory is string
         && request.resource.data.territory.size() > 0
         && !request.resource.data.keys().hasAny(['aiSummary', 'flags'])
@@ -92,7 +92,23 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['status', 'notes', 'updatedAt'])
             && validStatus()
-            && request.resource.data.notes.size() >= resource.data.notes.size());
+            && request.resource.data.updatedAt is string
+            && request.resource.data.notes.size() >= resource.data.notes.size())
+        // Submitter replies (TAB1): the submitter may append EXACTLY ONE note
+        // to their own submission. Hardened append-only: all prior notes must
+        // be preserved verbatim (hasAll), the new tail must be a plain 'note'
+        // authored under their own display name — no rewriting HR history, no
+        // forging system/email_sent entries, status untouchable.
+        || (isProvisioned()
+            && resource.data.submittedBy == me()
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['notes', 'updatedAt'])
+            && request.resource.data.updatedAt is string
+            && request.resource.data.notes.size() == resource.data.notes.size() + 1
+            && request.resource.data.notes.hasAll(resource.data.notes)
+            && request.resource.data.notes[resource.data.notes.size()].eventType == 'note'
+            && request.resource.data.notes[resource.data.notes.size()].author
+                 == myDoc().displayName);
 
       allow delete: if isAdmin();
     }

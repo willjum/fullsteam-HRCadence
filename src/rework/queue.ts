@@ -31,6 +31,11 @@ export function businessDaysSince(iso: string): number {
 
 export function attentionFlags(s: Submission): AttentionFlag[] {
   const flags: AttentionFlag[] = [];
+  // Manager-declared Urgent Flags need attention by TYPE, independent of the
+  // AI verdict (TAB1 spec) — covers AI failure or a soft AI judgment.
+  if (s.type === "urgent_flag" && s.status !== "resolved" && !s.urgent) {
+    flags.push({ key: "urgent", label: "Urgent Flag", score: 600 });
+  }
   if (s.urgent && s.status !== "resolved") {
     flags.push({ key: "urgent", label: "Urgent", score: 600 });
   }

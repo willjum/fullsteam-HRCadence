@@ -44,6 +44,7 @@ export default function FieldInput({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           rows={4}
+          maxLength={5000}
           placeholder={field.required ? "Enter details, or “N/A” if nothing to report…" : "Optional…"}
           className="w-full text-sm rounded-xl px-3 py-2.5 resize-y leading-relaxed"
           style={base}

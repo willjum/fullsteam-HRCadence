@@ -9,6 +9,7 @@ initializeApp();
 setGlobalOptions({ maxInstances: 10 });
 
 export { monthlyReminder } from "./reminders";
+export { notifyOnSubmissionWrite } from "./notifications";
 
 const ANTHROPIC_API_KEY = defineSecret("ANTHROPIC_API_KEY");
 
@@ -34,6 +35,9 @@ const FIELD_LABELS: Record<string, string> = {
   supportNeeded: "Support, guidance, or follow-up needed from HR",
   recurringQuestions: "Recurring questions from Operations / unclear processes",
   additionalContext: "Additional context",
+  // urgent_flag type (TAB1)
+  urgentIssue: "What's urgent / what's needed from HR",
+  urgentWho: "Who's involved",
 };
 
 const ANALYSIS_TOOL = {
@@ -103,7 +107,11 @@ export const aiSummary = onDocumentCreated(
       .join("\n\n");
 
     const typeLabel =
-      s.type === "mid_month" ? "Mid-Month Update" : "Full Monthly Update";
+      s.type === "mid_month"
+        ? "Mid-Month Update"
+        : s.type === "urgent_flag"
+          ? "Urgent Flag (manager-declared, off-cycle)"
+          : "Full Monthly Update";
 
     let res: Response;
     try {

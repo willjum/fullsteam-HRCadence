@@ -20,7 +20,7 @@ export interface FormStep {
 }
 
 export interface SubmissionTypeConfig {
-  id: "monthly_update" | "mid_month";
+  id: "monthly_update" | "mid_month" | "urgent_flag";
   label: string;
   description: string;
   steps: FormStep[];

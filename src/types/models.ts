@@ -33,7 +33,7 @@ export interface TimelineNote {
 
 export interface Submission {
   id: string;
-  type: "monthly_update" | "mid_month";
+  type: "monthly_update" | "mid_month" | "urgent_flag";
   territory: string; // scoping key + heatmap dimension
   submittedBy: string; // email
   submitterName: string;

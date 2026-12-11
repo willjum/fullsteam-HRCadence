@@ -30,6 +30,9 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
 
   const config = getType(typeId);
+  // Urgent Flags are "right now" by definition — month auto-stamped, no picker.
+  const monthLocked = config.id === "urgent_flag";
+  const effectiveMonth = monthLocked ? currentReportingMonth() : reportingMonth;
   const totalSteps = config.steps.length + 1;
   const territoryLocked = Boolean(appUser?.ownTerritory);
 
@@ -98,7 +101,7 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
       await createSubmission(appUser, {
         type: config.id,
         territory,
-        reportingMonth,
+        reportingMonth: effectiveMonth,
         formData,
       });
       setDone(true);
@@ -175,7 +178,7 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
                   {config.label} — {territory}
                 </h3>
                 <p className="text-sm max-w-sm" style={{ color: theme.emptySub }}>
-                  Submitted for {monthLabel(reportingMonth)}. HR will review it;
+                  Submitted for {monthLabel(effectiveMonth)}. HR will review it;
                   an AI summary is generated automatically.
                 </p>
               </div>
@@ -248,22 +251,24 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
                   )}
                 </div>
 
-                {/* Reporting month */}
-                <div>
-                  <label className="block text-sm font-medium mb-2" style={{ color: theme.drawerDetailKey }}>
-                    Reporting month
-                  </label>
-                  <select
-                    value={reportingMonth}
-                    onChange={(e) => setReportingMonth(e.target.value)}
-                    className="w-full text-sm rounded-xl px-3 py-2.5 cursor-pointer"
-                    style={selectStyle}
-                  >
-                    {reportingMonthOptions().map((m) => (
-                      <option key={m.value} value={m.value}>{m.label}</option>
-                    ))}
-                  </select>
-                </div>
+                {/* Reporting month (auto-stamped for Urgent Flags) */}
+                {!monthLocked && (
+                  <div>
+                    <label className="block text-sm font-medium mb-2" style={{ color: theme.drawerDetailKey }}>
+                      Reporting month
+                    </label>
+                    <select
+                      value={reportingMonth}
+                      onChange={(e) => setReportingMonth(e.target.value)}
+                      className="w-full text-sm rounded-xl px-3 py-2.5 cursor-pointer"
+                      style={selectStyle}
+                    >
+                      {reportingMonthOptions().map((m) => (
+                        <option key={m.value} value={m.value}>{m.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="flex flex-col gap-6">

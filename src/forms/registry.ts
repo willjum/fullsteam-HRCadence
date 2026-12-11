@@ -55,6 +55,32 @@ export const TYPES: SubmissionTypeConfig[] = [
     onePerMonth: false,
     steps: questionSteps(false),
   },
+  {
+    id: "urgent_flag",
+    label: "Urgent Flag",
+    description:
+      "Something HR needs to know right now — don't wait for the monthly cycle.",
+    onePerMonth: false,
+    steps: [
+      {
+        title: "What's urgent?",
+        fields: [
+          {
+            id: "urgentIssue",
+            label: "What's urgent? Describe the situation and what you need from HR.",
+            type: "textarea",
+            required: true,
+          },
+          {
+            id: "urgentWho",
+            label: "Who's involved? (names/roles — optional)",
+            type: "textarea",
+            required: false,
+          },
+        ],
+      },
+    ],
+  },
 ];
 
 export function getType(id: string): SubmissionTypeConfig {

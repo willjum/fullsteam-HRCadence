@@ -4,7 +4,7 @@ import { useAuth } from "../../lib/auth";
 import { useNav } from "../../lib/navigation";
 import { canAct } from "../../lib/visibility";
 import { FLAG_LABELS, QUESTIONS, Status, STATUSES } from "../../lib/constants";
-import { statusMeta, relTime } from "../../lib/status";
+import { statusMeta, typeMeta, relTime } from "../../lib/status";
 import { addNote, monthLabel, TYPE_LABELS, updateStatus } from "../../lib/submissions";
 import type { Submission } from "../../types/models";
 import StatusBadge from "../feed/StatusBadge";
@@ -34,6 +34,9 @@ export default function SubmissionDrawer({
   }, [s.id]);
 
   const mayAct = appUser ? canAct(appUser, s) : false;
+  // TAB1: submitters may REPLY (append notes) on their own submissions —
+  // rules enforce append-only; status actions stay reviewer-only (mayAct).
+  const mayReply = mayAct || appUser?.email === s.submittedBy;
   const activeFlags = Object.entries(s.flags ?? {}).filter(([, v]) => v);
 
   const timeline = [
@@ -55,10 +58,8 @@ export default function SubmissionDrawer({
     setBusy(false);
   };
 
-  const typeBadge = {
-    background: s.type === "monthly_update" ? theme.badgePurchaseBg : theme.badgeEquipmentBg,
-    color: s.type === "monthly_update" ? theme.badgePurchaseText : theme.badgeEquipmentText,
-  };
+  const tm = typeMeta(theme, s.type);
+  const typeBadge = { background: tm.bg, color: tm.text };
 
   return (
     <>
@@ -311,7 +312,7 @@ export default function SubmissionDrawer({
         </div>
 
         {/* Note composer — pinned, Timeline tab only */}
-        {mayAct && tab === "timeline" && (
+        {mayReply && tab === "timeline" && (
           <div
             className="p-4 shrink-0 flex items-end gap-2"
             style={{ borderTop: `1px solid ${theme.drawerActionBorder}` }}

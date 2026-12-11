@@ -77,6 +77,17 @@ export const QUESTIONS: { id: string; short: string; full: string }[] = [
     short: "Additional Context",
     full: "Any additional context or information HR should be aware of related to this month's update.",
   },
+  // urgent_flag type (TAB1) — manager-declared, any time
+  {
+    id: "urgentIssue",
+    short: "What's Urgent",
+    full: "What's urgent? Describe the situation and what you need from HR.",
+  },
+  {
+    id: "urgentWho",
+    short: "Who's Involved",
+    full: "Who's involved? (names/roles — optional)",
+  },
 ];
 
 /** Flag keys (on submission.flags) → heatmap/chip labels. */

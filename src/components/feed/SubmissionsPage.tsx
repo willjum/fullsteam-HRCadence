@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../lib/auth";
 import { useTheme } from "../../theme/ThemeContext";
 import { useNav } from "../../lib/navigation";
@@ -30,8 +30,8 @@ export default function SubmissionsPage() {
   const [urgentOnly, setUrgentOnly] = useState(params.urgent === "1");
   const [monthFilter, setMonthFilter] = useState("all");
   const [territoryFilter, setTerritoryFilter] = useState("all");
-  const isType = (v: string | undefined): v is "monthly_update" | "mid_month" =>
-    v === "monthly_update" || v === "mid_month";
+  const isType = (v: string | undefined): v is "monthly_update" | "mid_month" | "urgent_flag" =>
+    v === "monthly_update" || v === "mid_month" || v === "urgent_flag";
   const [typeFilter, setTypeFilter] = useState<string>(isType(params.type) ? params.type : "all");
   const [q, setQ] = useState<string>(params.q ?? "");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -68,6 +68,22 @@ export default function SubmissionsPage() {
   );
 
   const selected = submissions.find((s) => s.id === selectedId) ?? null;
+
+  // ?submission=<id> deep link (notification emails) → open the drawer
+  // directly. Consume the param once so closing the drawer sticks even while
+  // live snapshots keep arriving.
+  const consumedDeepLink = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      params.submission &&
+      consumedDeepLink.current !== params.submission &&
+      submissions.some((s) => s.id === params.submission)
+    ) {
+      consumedDeepLink.current = params.submission;
+      setSelectedId(params.submission);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.submission, submissions.length]);
 
   // Sidebar auto-collapses while the drawer is open (Purchasing behavior)
   useEffect(() => {
