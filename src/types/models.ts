@@ -8,6 +8,9 @@ export interface AppUser {
   /** For submitters (and hr who also submit): the territory THEY report on.
    *  Drives the form default + reminder emails (territory → manager email). */
   ownTerritory?: string;
+  /** Feature flag: sees the reworked dashboard (DASHBOARD-REWORK.md).
+   *  Admin-toggled per user in the Users tab; remove gate at default-on. */
+  dashboardRework?: boolean;
   active: boolean;
 }
 

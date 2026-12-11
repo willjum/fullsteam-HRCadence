@@ -41,7 +41,12 @@ export const monthlyReminder = onSchedule(
   },
   async () => {
     const db = getFirestore();
-    const month = new Date().toISOString().slice(0, 7);
+    // Pacific-local month key, per PRACTICES (never UTC). "en-CA" → "YYYY-MM".
+    const month = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Los_Angeles",
+      year: "numeric",
+      month: "2-digit",
+    }).format(new Date());
     const label = monthLabel(month);
 
     // Territories with a Full Monthly this month

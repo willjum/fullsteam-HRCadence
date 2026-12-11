@@ -4,7 +4,7 @@ import { useTheme } from "../../theme/ThemeContext";
 import { useUsers, upsertUser, updateUser, removeUser, initials } from "../../lib/users";
 import { TERRITORIES, Role } from "../../lib/constants";
 import type { AppUser } from "../../types/models";
-import { Plus, Trash2, X } from "lucide-react";
+import { Plus, Sparkles, Trash2, X } from "lucide-react";
 
 const ROLES: Role[] = ["admin", "executive", "hr", "submitter"];
 
@@ -306,6 +306,31 @@ export default function UsersTab() {
                 <div className="flex-1 min-w-64">
                   <TerritoryEditor user={u} />
                 </div>
+
+                <button
+                  title="New-dashboard preview (feature flag)"
+                  aria-label={`Toggle dashboard preview for ${u.displayName}`}
+                  onClick={() =>
+                    updateUser(u.email, { dashboardRework: !u.dashboardRework })
+                  }
+                  className="flex items-center gap-1.5 text-xs rounded-full px-2.5 py-1 cursor-pointer shrink-0"
+                  style={
+                    u.dashboardRework
+                      ? {
+                          background: theme.brandAccentBg,
+                          border: `1px solid ${theme.brandAccentBorder}`,
+                          color: theme.brandAccentText,
+                        }
+                      : {
+                          background: theme.filterBtnBg,
+                          border: `1px solid ${theme.filterBtnBorder}`,
+                          color: theme.filterBtnText,
+                        }
+                  }
+                >
+                  <Sparkles size={11} />
+                  {u.dashboardRework ? "Preview on" : "Preview off"}
+                </button>
 
                 {!isSelf && (
                   <button

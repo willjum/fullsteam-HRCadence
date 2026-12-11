@@ -6,7 +6,7 @@ import { useUi } from "../../lib/ui";
 import { canManageUsers } from "../../lib/visibility";
 import { initials } from "../../lib/users";
 import AppearanceModal from "./AppearanceModal";
-import {
+import { AlertTriangle,
   BarChart3,
   ChevronLeft,
   ChevronRight,
@@ -34,7 +34,15 @@ const ROLE_LABEL: Record<string, string> = {
   submitter: "Territory Manager",
 };
 
-export default function Sidebar({ onNewUpdate }: { onNewUpdate: () => void }) {
+export default function Sidebar({
+  onNewUpdate,
+  pendingCount = 0,
+  urgentCount = 0,
+}: {
+  onNewUpdate: () => void;
+  pendingCount?: number;
+  urgentCount?: number;
+}) {
   const { theme } = useTheme();
   const { appUser, signOutUser } = useAuth();
   const { page, setPage } = useNav();
@@ -149,12 +157,43 @@ export default function Sidebar({ onNewUpdate }: { onNewUpdate: () => void }) {
                   size={16}
                   style={{ color: active ? theme.navActiveIconColor : theme.navInactiveIconColor }}
                 />
-                {!collapsed && label}
+                {!collapsed && <span className="flex-1">{label}</span>}
+                {!collapsed && id === "submissions" && pendingCount > 0 && (
+                  <span
+                    className="rounded-full px-1.5 py-0.5 text-[10px] leading-none"
+                    style={{
+                      background: theme.navBadgeBg,
+                      border: `1px solid ${theme.navBadgeBorder}`,
+                      color: theme.navBadgeText,
+                    }}
+                  >
+                    {pendingCount}
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
       </nav>
+
+      {/* Urgent alert (Purchasing parity) — only when something is burning */}
+      {!collapsed && urgentCount > 0 && (
+        <div className="px-4 pb-3">
+          <button
+            onClick={() => setPage("submissions", { urgent: "1" })}
+            className="w-full rounded-xl px-3.5 py-3 text-left cursor-pointer"
+            style={{ background: theme.urgentAlertBg, border: `1px solid ${theme.urgentAlertBorder}` }}
+          >
+            <p className="text-xs font-medium flex items-center gap-2" style={{ color: theme.urgentAlertText }}>
+              <AlertTriangle size={13} style={{ color: theme.urgentAlertIconColor }} />
+              {urgentCount} urgent item{urgentCount === 1 ? "" : "s"} open
+            </p>
+            <p className="text-[11px] mt-0.5 pl-[21px]" style={{ color: theme.urgentAlertSub }}>
+              Needs immediate review
+            </p>
+          </button>
+        </div>
+      )}
 
       {/* User widget + settings menu */}
       <div className={`relative ${collapsed ? "p-3" : "p-4"}`} style={{ borderTop: `1px solid ${theme.sidebarDivider}` }} ref={menuRef}>

@@ -6,9 +6,9 @@ import {
   ReactNode,
 } from "react";
 
-export type Page = "dashboard" | "submissions" | "analytics" | "users";
+export type Page = "dashboard" | "submissions" | "analytics" | "users" | "territory";
 
-const PAGES: Page[] = ["dashboard", "submissions", "analytics", "users"];
+const PAGES: Page[] = ["dashboard", "submissions", "analytics", "users", "territory"];
 
 interface NavState {
   page: Page;

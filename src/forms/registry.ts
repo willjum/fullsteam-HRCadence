@@ -73,6 +73,12 @@ export function reportingMonthOptions(): { value: string; label: string }[] {
   });
 }
 
+/** Pacific-local "YYYY-MM" — per PRACTICES: date keys are never UTC (a
+ *  month-boundary evening in CA must not land on the next month). */
 export function currentReportingMonth(): string {
-  return new Date().toISOString().slice(0, 7);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Los_Angeles",
+    year: "numeric",
+    month: "2-digit",
+  }).format(new Date()); // en-CA formats as "2026-12"
 }

@@ -67,6 +67,13 @@ export interface ThemeTokens {
   tooltipSub: string;
 
   // New request CTA in sidebar
+  // HrCadence identity (ember-rose + display face) — see DASHBOARD-REWORK §7
+  brandAccent: string;
+  brandAccentText: string;
+  brandAccentBg: string;
+  brandAccentBorder: string;
+  displayFont: string;
+
   ctaBg: string;
   ctaBorder: string;
   ctaIconBg: string;
@@ -412,13 +419,13 @@ export const darkTheme: ThemeTokens = {
   brandSub: "rgba(255,255,255,0.35)",
   navSectionLabel: "rgba(255,255,255,0.2)",
 
-  navActiveText: "#a5b4fc",
-  navActiveBg: "rgba(99,102,241,0.15)",
-  navActiveBorder: "rgba(99,102,241,0.2)",
+  navActiveText: "#f2a1a9",
+  navActiveBg: "rgba(232,112,123,0.15)",
+  navActiveBorder: "rgba(232,112,123,0.2)",
   navInactiveText: "rgba(255,255,255,0.5)",
-  navActiveIconColor: "#818cf8",
+  navActiveIconColor: "#ee8d96",
   navInactiveIconColor: "rgba(255,255,255,0.4)",
-  navActiveBarColor: "#6366f1",
+  navActiveBarColor: "#e8707b",
 
   navBadgeBg: "rgba(251,191,36,0.15)",
   navBadgeBorder: "rgba(251,191,36,0.2)",
@@ -455,13 +462,18 @@ export const darkTheme: ThemeTokens = {
   tooltipText: "#fff",
   tooltipSub: "rgba(255,255,255,0.3)",
 
-  ctaBg: "linear-gradient(135deg, rgba(99,102,241,0.2) 0%, rgba(139,92,246,0.15) 100%)",
-  ctaBorder: "rgba(99,102,241,0.3)",
-  ctaIconBg: "rgba(99,102,241,0.35)",
-  ctaIconColor: "#a5b4fc",
-  ctaText: "#a5b4fc",
-  ctaHoverBg: "linear-gradient(135deg, rgba(99,102,241,0.3) 0%, rgba(139,92,246,0.25) 100%)",
-  ctaHoverBorder: "rgba(99,102,241,0.5)",
+  brandAccent: "#e8707b",
+  brandAccentText: "#f2a1a9",
+  brandAccentBg: "rgba(232,112,123,0.12)",
+  brandAccentBorder: "rgba(232,112,123,0.3)",
+  displayFont: '"Space Grotesk", "Inter", sans-serif',
+  ctaBg: "linear-gradient(135deg, rgba(232,112,123,0.2) 0%, rgba(244,114,182,0.15) 100%)",
+  ctaBorder: "rgba(232,112,123,0.3)",
+  ctaIconBg: "rgba(232,112,123,0.35)",
+  ctaIconColor: "#f2a1a9",
+  ctaText: "#f2a1a9",
+  ctaHoverBg: "linear-gradient(135deg, rgba(232,112,123,0.3) 0%, rgba(244,114,182,0.25) 100%)",
+  ctaHoverBorder: "rgba(232,112,123,0.5)",
 
   headerBg: "rgba(8,8,17,0.85)",
   headerBorder: "rgba(255,255,255,0.06)",
@@ -783,13 +795,13 @@ export const lightTheme: ThemeTokens = {
   brandSub: "#94a3b8",
   navSectionLabel: "#94a3b8",
 
-  navActiveText: "#4338ca",
-  navActiveBg: "rgba(99,102,241,0.1)",
-  navActiveBorder: "rgba(99,102,241,0.22)",
+  navActiveText: "#b23c47",
+  navActiveBg: "rgba(232,112,123,0.1)",
+  navActiveBorder: "rgba(232,112,123,0.26)",
   navInactiveText: "#475569",
-  navActiveIconColor: "#4338ca",
+  navActiveIconColor: "#b23c47",
   navInactiveIconColor: "#64748b",
-  navActiveBarColor: "#4f46e5",
+  navActiveBarColor: "#c4515d",
 
   navBadgeBg: "rgba(245,158,11,0.12)",
   navBadgeBorder: "rgba(245,158,11,0.25)",
@@ -826,13 +838,18 @@ export const lightTheme: ThemeTokens = {
   tooltipText: "#f1f5f9",
   tooltipSub: "rgba(241,245,249,0.55)",
 
-  ctaBg: "rgba(99,102,241,0.08)",
-  ctaBorder: "rgba(99,102,241,0.22)",
-  ctaIconBg: "rgba(99,102,241,0.14)",
-  ctaIconColor: "#4338ca",
-  ctaText: "#4338ca",
-  ctaHoverBg: "rgba(99,102,241,0.14)",
-  ctaHoverBorder: "rgba(99,102,241,0.32)",
+  brandAccent: "#c4515d",
+  brandAccentText: "#b23c47",
+  brandAccentBg: "rgba(232,112,123,0.12)",
+  brandAccentBorder: "rgba(196,81,93,0.3)",
+  displayFont: '"Space Grotesk", "Inter", sans-serif',
+  ctaBg: "rgba(232,112,123,0.1)",
+  ctaBorder: "rgba(232,112,123,0.3)",
+  ctaIconBg: "rgba(232,112,123,0.16)",
+  ctaIconColor: "#b23c47",
+  ctaText: "#b23c47",
+  ctaHoverBg: "rgba(232,112,123,0.16)",
+  ctaHoverBorder: "rgba(232,112,123,0.42)",
 
   headerBg: "rgba(255,255,255,0.92)",
   headerBorder: "rgba(15,23,42,0.09)",

@@ -7,6 +7,8 @@ import UsersTab from "./components/users/UsersTab";
 import SubmissionsPage from "./components/feed/SubmissionsPage";
 import AnalyticsPage from "./components/analytics/AnalyticsPage";
 import DashboardPage from "./components/dashboard/DashboardPage";
+import TerritoryProfile from "./components/territory/TerritoryProfile";
+import ReworkDashboard from "./rework/ReworkDashboard";
 import AppShell from "./components/shell/AppShell";
 import FormModal from "./forms/FormModal";
 import { ShieldAlert } from "lucide-react";
@@ -65,7 +67,10 @@ function NotProvisioned() {
 
 function Main() {
   const { page, setPage } = useNav();
+  const { appUser } = useAuth();
   const [formOpen, setFormOpen] = useState(false);
+  // DASHBOARD-REWORK feature flag — admin-set per user; remove at default-on.
+  const rework = appUser?.dashboardRework === true;
 
   return (
     <AppShell onNewUpdate={() => setFormOpen(true)}>
@@ -78,9 +83,10 @@ function Main() {
         />
       )}
       {page === "users" && <UsersTab />}
-      {page === "dashboard" && <DashboardPage />}
+      {page === "dashboard" && (rework ? <ReworkDashboard onNewUpdate={() => setFormOpen(true)} /> : <DashboardPage />)}
       {page === "submissions" && <SubmissionsPage />}
       {page === "analytics" && <AnalyticsPage />}
+      {page === "territory" && <TerritoryProfile />}
     </AppShell>
   );
 }

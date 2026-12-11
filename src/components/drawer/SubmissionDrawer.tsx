@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTheme } from "../../theme/ThemeContext";
 import { useAuth } from "../../lib/auth";
+import { useNav } from "../../lib/navigation";
 import { canAct } from "../../lib/visibility";
 import { FLAG_LABELS, QUESTIONS, Status, STATUSES } from "../../lib/constants";
 import { statusMeta, relTime } from "../../lib/status";
@@ -20,6 +21,7 @@ export default function SubmissionDrawer({
 }) {
   const { theme } = useTheme();
   const { appUser } = useAuth();
+  const { setPage } = useNav();
   const [tab, setTab] = useState<Tab>("details");
   const [noteDraft, setNoteDraft] = useState("");
   const [busy, setBusy] = useState(false);
@@ -66,7 +68,7 @@ export default function SubmissionDrawer({
       <aside
         className="fixed right-3 top-3 bottom-3 z-40 flex flex-col rounded-2xl overflow-hidden"
         style={{
-          width: "min(600px, calc(100vw - 24px))",
+          width: "min(clamp(560px, 46vw, 760px), calc(100vw - 24px))",
           background: theme.drawerBg,
           border: `1px solid ${theme.drawerBorder}`,
           boxShadow: theme.drawerShadow,
@@ -78,16 +80,20 @@ export default function SubmissionDrawer({
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2 flex-wrap">
               {/* Reference pill: period · territory */}
-              <span
-                className="text-[11px] font-medium tracking-wide rounded-md px-2 py-1 uppercase"
+              <button
+                onClick={() => { onClose(); setPage("territory", { t: s.territory }); }}
+                title={`Open ${s.territory}'s territory profile`}
+                className="text-[11px] font-medium tracking-wide rounded-md px-2 py-1 uppercase cursor-pointer transition-colors"
                 style={{
                   background: theme.drawerIdBg,
                   border: `1px solid ${theme.drawerIdBorder}`,
                   color: theme.drawerIdColor,
                 }}
+                onMouseEnter={(e) => (e.currentTarget.style.color = theme.brandAccentText)}
+                onMouseLeave={(e) => (e.currentTarget.style.color = theme.drawerIdColor)}
               >
-                {monthLabel(s.reportingMonth)} · {s.territory}
-              </span>
+                {monthLabel(s.reportingMonth)} · {s.territory} ↗
+              </button>
               <span
                 className="text-xs font-medium rounded-full px-2.5 py-1"
                 style={{

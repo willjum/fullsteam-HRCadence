@@ -30,13 +30,18 @@ export default function SubmissionsPage() {
   const [urgentOnly, setUrgentOnly] = useState(params.urgent === "1");
   const [monthFilter, setMonthFilter] = useState("all");
   const [territoryFilter, setTerritoryFilter] = useState("all");
-  const [typeFilter, setTypeFilter] = useState("all");
+  const isType = (v: string | undefined): v is "monthly_update" | "mid_month" =>
+    v === "monthly_update" || v === "mid_month";
+  const [typeFilter, setTypeFilter] = useState<string>(isType(params.type) ? params.type : "all");
+  const [q, setQ] = useState<string>(params.q ?? "");
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // Stat cards / dashboard deep-links can re-target the filters while mounted.
   useEffect(() => {
     setStatusFilter(isStatus(params.status) ? params.status : "all");
     setUrgentOnly(params.urgent === "1");
+    setTypeFilter(isType(params.type) ? params.type : "all");
+    setQ(params.q ?? "");
   }, [params]);
 
   const months = useMemo(
@@ -54,7 +59,12 @@ export default function SubmissionsPage() {
       (!urgentOnly || s.urgent) &&
       (monthFilter === "all" || s.reportingMonth === monthFilter) &&
       (territoryFilter === "all" || s.territory === territoryFilter) &&
-      (typeFilter === "all" || s.type === typeFilter)
+      (typeFilter === "all" || s.type === typeFilter) &&
+      (q.trim() === "" ||
+        [s.territory, s.submitterName, s.reportingMonth, s.aiSummary ?? ""]
+          .join(" ")
+          .toLowerCase()
+          .includes(q.trim().toLowerCase()))
   );
 
   const selected = submissions.find((s) => s.id === selectedId) ?? null;
