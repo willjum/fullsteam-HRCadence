@@ -4,7 +4,7 @@ import { getFirestore } from "firebase-admin/firestore";
 // SMTP config + transport shared with notifications.ts (params may only be
 // defined ONCE per codebase — all definitions live in mail.ts).
 import {
-  APP_URL,
+  publicAppOrigin,
   MAIL_FROM,
   MAIL_OVERRIDE_TO,
   SMTP_PASS,
@@ -77,7 +77,7 @@ export const monthlyReminder = onSchedule(
           text:
             `Hi ${(m.name ?? "there").split(" ")[0]},\n\n` +
             `Your Full Monthly Update for ${label} (${m.territory}) hasn't been submitted yet. ` +
-            `It takes about 5 minutes:\n\n${APP_URL.value()}\n\n` +
+            `It takes about 5 minutes:\n\n${publicAppOrigin()}\n\n` +
             `Sign in with your work account and click "+ New Update".\n\n` +
             `— Full Steam HR`,
         });
@@ -102,7 +102,7 @@ export const monthlyReminder = onSchedule(
             `Submitted: ${managers.length - outstanding.length}/${managers.length}\n\n` +
             `Not yet submitted:\n${list}\n\n` +
             `${outstanding.length ? `Reminders were emailed to ${sent} manager(s).\n\n` : ""}` +
-            `${APP_URL.value()}/#/analytics`,
+            `${publicAppOrigin()}/#/analytics`,
         });
       } catch (e: any) {
         logger.error("Admin roll-up failed", { error: e?.message });

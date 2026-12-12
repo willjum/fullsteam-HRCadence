@@ -6,6 +6,7 @@ import { monthLabel, deriveTitle, TYPE_LABELS, useSubmissions } from "../../lib/
 import { currentReportingMonth } from "../../forms/registry";
 import { TERRITORIES } from "../../lib/constants";
 import StatusBadge from "../feed/StatusBadge";
+import { isLiveUrgent } from "../../lib/status";
 import StatCard from "../ui/StatCard";
 import {
   AlertTriangle,
@@ -38,11 +39,11 @@ export default function DashboardPage() {
   const activeCount = new Set(
     inMonth.filter((s) => s.type === "monthly_update").map((s) => s.territory)
   ).size;
-  const urgentCount = submissions.filter((s) => s.urgent && s.status !== "resolved").length;
+  const urgentCount = submissions.filter(isLiveUrgent).length;
   const followUpCount = submissions.filter((s) => s.status === "follow_up").length;
 
   const needsAttention = submissions
-    .filter((s) => s.status === "pending" || s.status === "follow_up" || s.urgent)
+    .filter((s) => s.status === "pending" || s.status === "follow_up" || isLiveUrgent(s))
     .slice(0, 6);
 
   if (loading)

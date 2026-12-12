@@ -17,6 +17,27 @@ export function statusMeta(
   return { label: STATUS_LABELS[status], ...map[status] };
 }
 
+/**
+ * THE one live-urgency predicate (P1 fix #1). A submission demands urgent
+ * attention when the AI flagged it OR the manager declared it (urgent_flag
+ * type — true even before/without an AI verdict), and it isn't resolved.
+ * Every counter, filter, ribbon and queue must use THIS, never `s.urgent`
+ * directly, or counts drift apart across surfaces.
+ */
+export function isLiveUrgent(s: {
+  urgent: boolean;
+  type: string;
+  status: string;
+}): boolean {
+  return (s.urgent || s.type === "urgent_flag") && s.status !== "resolved";
+}
+
+/** Human timeline entries only — system echoes (eventType "email_sent",
+ *  author Kalends) are audit trail, NOT activity (P1 fix #2). */
+export function humanNotes<T extends { eventType: string }>(notes: T[] | undefined): T[] {
+  return (notes ?? []).filter((n) => n.eventType !== "email_sent");
+}
+
 /** ONE type → color system (feed badges, drawer, rework queue rails). */
 export function typeMeta(
   theme: ThemeTokens,

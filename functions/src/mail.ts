@@ -9,12 +9,21 @@ export const SMTP_PORT = defineString("SMTP_PORT", { default: "465" });
 export const MAIL_FROM = defineString("MAIL_FROM", {
   description: "From header, e.g. \"Full Steam HR <notifications@fullsteamstaffing.com>\"",
 });
-export const APP_URL = defineString("APP_URL", { default: "https://hrcadence.web.app" });
+const DEFAULT_APP_ORIGIN = "https://hrcadence.fullsteamstaffing.ai";
+const APP_URL = defineString("APP_URL", {
+  default: DEFAULT_APP_ORIGIN,
+  description: "Public app origin for email links and images, without a trailing slash.",
+});
 /** TESTING: when non-empty, ALL mail is redirected to this address (subjects
  *  get a [TEST → real-recipients] prefix). Empty = normal sending. */
 export const MAIL_OVERRIDE_TO = defineString("MAIL_OVERRIDE_TO", { default: "" });
 export const SMTP_USER = defineSecret("SMTP_USER");
 export const SMTP_PASS = defineSecret("SMTP_PASS");
+
+/** The deployment default can still be empty in a local email render. */
+export function publicAppOrigin(): string {
+  return APP_URL.value().trim().replace(/\/+$/, "") || DEFAULT_APP_ORIGIN;
+}
 
 export function monthLabel(ym: string): string {
   const [y, m] = ym.split("-").map(Number);
@@ -87,7 +96,7 @@ export async function sendCardEmail(
     cta_label: e.cta.label,
     cta_url: e.cta.url,
     urgent: e.urgent,
-    pulse_base_url: `${APP_URL.value()}/email`,
+    pulse_base_url: `${publicAppOrigin()}/email`,
   });
 
   const rows: [string, string][] = [

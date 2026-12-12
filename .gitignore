@@ -75,5 +75,8 @@ dist/
 
 .DS_Store
 
-# internal build log — not published
+# Local agent instructions, engineering history and project updates
 CLAUDE.md
+/AGENTS.md
+/PROJECT-UPDATES.md
+/FORUM-LOCAL/

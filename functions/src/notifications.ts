@@ -2,7 +2,7 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import * as logger from "firebase-functions/logger";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import {
-  APP_URL,
+  publicAppOrigin,
   SMTP_PASS,
   SMTP_USER,
   makeTransport,
@@ -178,7 +178,7 @@ export const notifyOnSubmissionWrite = onDocumentWritten(
       submittedBy: String(a.submitterName ?? a.submittedBy),
       statusLabel: STATUS_LABELS[String(a.status)] ?? String(a.status),
       quote: evt.quote,
-      cta: { label: badge.cta, url: `${APP_URL.value()}/#/submissions?submission=${id}` },
+      cta: { label: badge.cta, url: `${publicAppOrigin()}/#/submissions?submission=${id}` },
     });
     if (!sent) return; // failure logged in sendCardEmail; no echo, no retry storm
 

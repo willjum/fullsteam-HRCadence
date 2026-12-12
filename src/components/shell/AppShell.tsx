@@ -2,6 +2,7 @@ import { ReactNode } from "react";
 import { useTheme } from "../../theme/ThemeContext";
 import { useAuth } from "../../lib/auth";
 import { useSubmissions } from "../../lib/submissions";
+import { isLiveUrgent } from "../../lib/status";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
 
@@ -56,7 +57,7 @@ export default function AppShell({
   // their own identical queries; the SDK shares the underlying watch streams.
   const { submissions } = useSubmissions(appUser);
   const pending = submissions.filter((s) => s.status === "pending").length;
-  const urgent = submissions.filter((s) => s.urgent && s.status !== "resolved").length;
+  const urgent = submissions.filter(isLiveUrgent).length;
 
   return (
     <div className="min-h-screen flex" style={{ background: theme.appBg }}>

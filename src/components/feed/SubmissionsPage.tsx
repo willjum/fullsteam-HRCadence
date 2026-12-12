@@ -5,6 +5,7 @@ import { useNav } from "../../lib/navigation";
 import { useUi } from "../../lib/ui";
 import { Status, STATUSES, STATUS_LABELS } from "../../lib/constants";
 import { monthLabel, TYPE_LABELS, useSubmissions } from "../../lib/submissions";
+import { isLiveUrgent } from "../../lib/status";
 import type { Submission } from "../../types/models";
 import SubmissionCard from "./SubmissionCard";
 import SubmissionDrawer from "../drawer/SubmissionDrawer";
@@ -56,7 +57,7 @@ export default function SubmissionsPage() {
   const filtered = submissions.filter(
     (s) =>
       (statusFilter === "all" || s.status === statusFilter) &&
-      (!urgentOnly || s.urgent) &&
+      (!urgentOnly || isLiveUrgent(s)) &&
       (monthFilter === "all" || s.reportingMonth === monthFilter) &&
       (territoryFilter === "all" || s.territory === territoryFilter) &&
       (typeFilter === "all" || s.type === typeFilter) &&
@@ -94,7 +95,7 @@ export default function SubmissionsPage() {
 
   const counters = {
     total: submissions.length,
-    urgent: submissions.filter((s) => s.urgent).length,
+    urgent: submissions.filter(isLiveUrgent).length,
     followUps: submissions.filter((s) => s.status === "follow_up").length,
     resolved: submissions.filter((s) => s.status === "resolved").length,
   };

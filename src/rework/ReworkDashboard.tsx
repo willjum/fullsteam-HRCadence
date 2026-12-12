@@ -11,7 +11,7 @@ import {
 } from "../lib/submissions";
 import { currentReportingMonth } from "../forms/registry";
 import { TERRITORIES } from "../lib/constants";
-import { statusMeta, relTime } from "../lib/status";
+import { statusMeta, relTime, isLiveUrgent } from "../lib/status";
 import type { Submission } from "../types/models";
 import type { ThemeTokens } from "../theme/themes";
 import StatusBadge from "../components/feed/StatusBadge";
@@ -188,7 +188,7 @@ function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: () => void }) {
 
   const reportedCount = scopeTerritories.filter((t) => monthlyByTerritory.has(t)).length;
   const awaitingReview = inMonth.filter((s) => s.status === "pending").length;
-  const urgentCount = submissions.filter((s) => s.urgent && s.status !== "resolved").length;
+  const urgentCount = submissions.filter(isLiveUrgent).length;
   const followUpCount = submissions.filter((s) => s.status === "follow_up").length;
 
   if (loading)
@@ -263,10 +263,16 @@ function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: () => void }) {
           icon={AlertTriangle}
           iconBg={theme.badgeRejectedBg}
           iconColor={theme.badgeRejectedText}
-          value={urgentCount + followUpCount}
-          label="Open items"
+          value={buckets.attention.length}
+          label="Needs attention"
           context={`${urgentCount} urgent · ${followUpCount} follow-up`}
-          onClick={() => setPage("submissions", urgentCount > 0 ? { urgent: "1" } : { status: "follow_up" })}
+          onClick={() => {
+            // Card counts the UNFILTERED bucket — clear the Territory Board
+            // filter so the tab shows exactly what the number promised
+            // (Codex repro: "says five, opens zero" with a filter active).
+            setTerritoryFilter(null);
+            setTab("attention");
+          }}
         />
       </div>
 

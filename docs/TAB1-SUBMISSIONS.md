@@ -31,11 +31,16 @@ tab rework. PRACTICES.md applies throughout.
 
 ## Notification matrix (Cloud Function, diff-driven, one-write-one-email)
 
-Trigger on submission document write; compare before/after; derive recipients
-SERVER-SIDE from the doc + users collection (active users only). Every email:
-sender notifications@, deep link `https://hrcadence.web.app/#/submissions?submission=<id>`,
-MAIL_OVERRIDE_TO test-mode respected, HTML card template (Purchasing style —
-already on the backlog, build it here).
+On each submission write, compare the before and after states. Derive
+recipients server-side from the submission and active users. Send from
+notifications@ with the Kalends HTML card and honor `MAIL_OVERRIDE_TO`.
+
+Use the shared Functions parameter `APP_URL` for notification links,
+email images and monthly reminders. The public submission link is
+`https://hrcadence.fullsteamstaffing.ai/#/submissions?submission=<id>`.
+Keep the base URL free of trailing slashes. When the public host changes,
+update the project setting and its fallback in `functions/src/mail.ts`
+and redeploy both mail functions.
 
 | Event (diff) | Recipients | Notes |
 |---|---|---|

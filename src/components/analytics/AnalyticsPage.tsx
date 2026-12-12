@@ -57,7 +57,8 @@ export default function AnalyticsPage() {
   const activeTerritories = new Set(
     inMonth.filter((s) => s.type === "monthly_update").map((s) => s.territory)
   );
-  const urgentCount = inMonth.filter((s) => s.urgent).length;
+  // Historical measure: AI-flagged OR manager-declared (resolved included).
+  const urgentCount = inMonth.filter((s) => s.urgent || s.type === "urgent_flag").length;
   const midMonthCount = inMonth.filter((s) => s.type === "mid_month").length;
   const notYet = scopeTerritories.filter((t) => !activeTerritories.has(t));
 
@@ -67,7 +68,7 @@ export default function AnalyticsPage() {
     for (const s of submissions) {
       const c = counts.get(s.reportingMonth) ?? { total: 0, urgent: 0 };
       c.total += 1;
-      if (s.urgent) c.urgent += 1;
+      if (s.urgent || s.type === "urgent_flag") c.urgent += 1;
       counts.set(s.reportingMonth, c);
     }
     return [...counts.entries()]

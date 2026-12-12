@@ -6,7 +6,7 @@ import { useUi } from "../../lib/ui";
 import { monthLabel, useSubmissions } from "../../lib/submissions";
 import { currentReportingMonth } from "../../forms/registry";
 import { FLAG_LABELS, TERRITORIES } from "../../lib/constants";
-import { statusMeta } from "../../lib/status";
+import { statusMeta, isLiveUrgent } from "../../lib/status";
 import type { Submission } from "../../types/models";
 import StatCard from "../ui/StatCard";
 import SubmissionDrawer from "../drawer/SubmissionDrawer";
@@ -76,9 +76,9 @@ export default function TerritoryProfile() {
     missing: theme.badgeRejectedText,
   };
 
-  const urgentOpen = mine.filter((s) => s.urgent && s.status !== "resolved").length;
+  const urgentOpen = mine.filter(isLiveUrgent).length;
   const followUps = mine.filter((s) => s.status === "follow_up").length;
-  const urgentAllTime = mine.filter((s) => s.urgent).length;
+  const urgentAllTime = mine.filter((s) => s.urgent || s.type === "urgent_flag").length;
 
   // Flag breakdown across everything we can see for this territory.
   const flagCounts = useMemo(() => {
