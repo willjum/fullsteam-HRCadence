@@ -25,11 +25,11 @@ const STATUS_LABELS: Record<string, string> = {
 
 /** Eyebrow badge + escalation per event kind (template's subject_context). */
 const EVENT_BADGE: Record<string, { context: string; urgent: boolean; cta: string }> = {
-  created: { context: "New Submission", urgent: false, cta: "View in HrCadence" },
+  created: { context: "New Submission", urgent: false, cta: "View in Kalends" },
   created_urgent: { context: "URGENT FLAG", urgent: true, cta: "Review flag" },
   ai_urgent: { context: "URGENT", urgent: true, cta: "Review now" },
-  follow_up: { context: "HR has a question", urgent: false, cta: "Reply in HrCadence" },
-  resolved: { context: "Resolved", urgent: false, cta: "View in HrCadence" },
+  follow_up: { context: "HR has a question", urgent: false, cta: "Reply in Kalends" },
+  resolved: { context: "Resolved", urgent: false, cta: "View in Kalends" },
   manager_reply: { context: "Manager replied", urgent: false, cta: "Read the reply" },
 };
 
@@ -189,8 +189,8 @@ export const notifyOnSubmissionWrite = onDocumentWritten(
     const names = to.map((e) => nameOf.get(e) ?? e).join(", ");
     await after.ref.update({
       notes: FieldValue.arrayUnion({
-        author: "HrCadence",
-        avatar: "HC",
+        author: "Kalends",
+        avatar: "KA",
         content: `Emailed ${names} (${evt.kind.replace(/_/g, " ")})`,
         eventType: "email_sent",
         createdAt: new Date().toISOString(),

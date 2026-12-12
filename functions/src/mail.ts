@@ -36,7 +36,7 @@ export function makeTransport() {
   });
 }
 
-// ── Branded card email — "HrCadence Pulse" template (Astra, 2026-12-12) ────
+// ── Branded card email — "Kalends Pulse" template (fka HrCadence) (Astra, 2026-12-12) ────
 // Markup lives VERBATIM in emailTemplate.ts; Handlebars renders it with HTML
 // escaping ON, so every slot below is safe for manager-authored free text.
 import Handlebars = require("handlebars");
