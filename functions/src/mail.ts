@@ -36,21 +36,29 @@ export function makeTransport() {
   });
 }
 
-// ── Branded card email (HrCadence identity: ember-rose on white card) ───────
+// ── Branded card email — "HrCadence Pulse" template (Astra, 2026-12-12) ────
+// Markup lives VERBATIM in emailTemplate.ts; Handlebars renders it with HTML
+// escaping ON, so every slot below is safe for manager-authored free text.
+import Handlebars = require("handlebars");
+import { PULSE_EMAIL_TEMPLATE } from "./emailTemplate";
+
+const renderPulseEmail = Handlebars.compile(PULSE_EMAIL_TEMPLATE);
+
 export interface CardEmail {
   to: string[];
   subject: string;
+  /** Eyebrow badge, e.g. "New Submission", "URGENT FLAG", "Resolved". */
+  subjectContext: string;
   intro: string;
-  rows: [string, string][];
+  urgent: boolean; // flips masthead/CTA to the deep-red escalation variant
+  territory: string;
+  typeLabel: string;
+  monthLabel: string;
+  submittedBy: string;
+  statusLabel: string;
   /** Optional quoted block (AI summary, note text, urgent description). */
   quote?: { label: string; text: string };
-  cta?: { label: string; url: string };
-}
-
-function esc(s: string): string {
-  return String(s ?? "")
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  cta: { label: string; url: string };
 }
 
 /** Sends one card email; returns the ACTUAL recipient list used (post-override)
@@ -65,43 +73,35 @@ export async function sendCardEmail(
   if (override) logger.warn("MAIL_OVERRIDE_TO active — mail redirected", { override });
   if (!to.length) return null;
 
-  const rowsHtml = e.rows
-    .map(
-      ([k, v]) =>
-        `<tr><td style="padding:8px 12px;background:#faf7f7;font-weight:600;width:130px;border:1px solid #f0e4e5;color:#4b2e32;font-size:13px">${esc(k)}</td>` +
-        `<td style="padding:8px 12px;border:1px solid #f0e4e5;color:#1f2937;font-size:13px">${esc(v)}</td></tr>`
-    )
-    .join("");
+  // Handlebars escapes every {{slot}}; pulse GIFs are served from hosting.
+  const html = renderPulseEmail({
+    subject_context: e.subjectContext,
+    intro: e.intro,
+    territory: e.territory,
+    type: e.typeLabel,
+    month: e.monthLabel,
+    submitted_by: e.submittedBy,
+    status: e.statusLabel,
+    quote_label: e.quote?.label,
+    quote_text: e.quote?.text,
+    cta_label: e.cta.label,
+    cta_url: e.cta.url,
+    urgent: e.urgent,
+    pulse_base_url: `${APP_URL.value()}/email`,
+  });
 
-  const quoteHtml = e.quote
-    ? `<div style="background:#fdf5f5;border-left:4px solid #E8707B;padding:12px 16px;border-radius:0 6px 6px 0;margin:0 0 20px">` +
-      `<div style="font-size:11px;font-weight:700;color:#b25560;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">${esc(e.quote.label)}</div>` +
-      `<div style="font-size:14px;line-height:1.6;color:#374151;white-space:pre-wrap">${esc(e.quote.text)}</div></div>`
-    : "";
-
-  const ctaHtml = e.cta
-    ? `<a href="${esc(e.cta.url)}" style="display:inline-block;background:#E8707B;color:#ffffff;padding:10px 22px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">${esc(e.cta.label)} →</a>`
-    : "";
-
-  const html =
-    `<div style="font-family:Arial,Helvetica,sans-serif;max-width:620px;color:#1f2937">` +
-    `<div style="background:#1c1217;padding:18px 24px;border-radius:10px 10px 0 0">` +
-    `<span style="color:#E8707B;font-size:17px;font-weight:700;letter-spacing:-.3px">HrCadence</span>` +
-    `<span style="color:#9b8e91;font-size:12px"> &nbsp;·&nbsp; HR Territory Updates</span></div>` +
-    `<div style="border:1px solid #f0e4e5;border-top:none;padding:24px;border-radius:0 0 10px 10px;background:#ffffff">` +
-    `<p style="margin:0 0 16px;font-size:14px;line-height:1.6">${esc(e.intro)}</p>` +
-    `<table style="width:100%;border-collapse:collapse;margin-bottom:20px">${rowsHtml}</table>` +
-    quoteHtml +
-    ctaHtml +
-    `</div>` +
-    `<div style="font-size:11px;color:#9ca3af;margin-top:12px">Sent automatically by HrCadence · Full Steam Staffing · do not reply — respond in the dashboard.</div>` +
-    `</div>`;
-
+  const rows: [string, string][] = [
+    ["Territory", e.territory],
+    ["Type", e.typeLabel],
+    ["Month", e.monthLabel],
+    ["Submitted by", e.submittedBy],
+    ["Status", e.statusLabel],
+  ];
   const text =
     `${e.intro}\n\n` +
-    e.rows.map(([k, v]) => `${k}: ${v}`).join("\n") +
+    rows.map(([k, v]) => `${k}: ${v}`).join("\n") +
     (e.quote ? `\n\n${e.quote.label}:\n${e.quote.text}` : "") +
-    (e.cta ? `\n\n${e.cta.label}: ${e.cta.url}` : "");
+    `\n\n${e.cta.label}: ${e.cta.url}`;
 
   try {
     await transport.sendMail({ from: MAIL_FROM.value(), to, subject, text, html });

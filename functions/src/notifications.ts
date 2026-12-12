@@ -16,6 +16,23 @@ const TYPE_LABELS: Record<string, string> = {
   urgent_flag: "Urgent Flag",
 };
 
+const STATUS_LABELS: Record<string, string> = {
+  pending: "Pending",
+  in_review: "In Review",
+  follow_up: "Follow-Up",
+  resolved: "Resolved",
+};
+
+/** Eyebrow badge + escalation per event kind (template's subject_context). */
+const EVENT_BADGE: Record<string, { context: string; urgent: boolean; cta: string }> = {
+  created: { context: "New Submission", urgent: false, cta: "View in HrCadence" },
+  created_urgent: { context: "URGENT FLAG", urgent: true, cta: "Review flag" },
+  ai_urgent: { context: "URGENT", urgent: true, cta: "Review now" },
+  follow_up: { context: "HR has a question", urgent: false, cta: "Reply in HrCadence" },
+  resolved: { context: "Resolved", urgent: false, cta: "View in HrCadence" },
+  manager_reply: { context: "Manager replied", urgent: false, cta: "Read the reply" },
+};
+
 type RecipientKind = "reviewers" | "reviewers_admins" | "submitter";
 interface Evt {
   kind: string;
@@ -65,7 +82,7 @@ export const notifyOnSubmissionWrite = onDocumentWritten(
           ? {
               kind: "created_urgent",
               recipients: "reviewers_admins",
-              subject: `[Urgent Flag] ${a.territory} — needs HR now`,
+              subject: `[URGENT] Urgent Flag — ${a.territory}`,
               intro: `${a.submitterName} raised an Urgent Flag for ${a.territory}. This skipped the monthly cycle on purpose.`,
               quote: a.formData?.urgentIssue
                 ? { label: "What's urgent", text: String(a.formData.urgentIssue).slice(0, 600) }
@@ -81,9 +98,9 @@ export const notifyOnSubmissionWrite = onDocumentWritten(
       evt = {
         kind: "ai_urgent",
         recipients: "reviewers_admins",
-        subject: `[Urgent] ${title}`,
+        subject: `[URGENT] ${title}`,
         intro: `AI review flagged this ${typeLabel} as time-sensitive.`,
-        quote: a.aiSummary ? { label: "AI summary", text: String(a.aiSummary) } : undefined,
+        quote: a.aiSummary ? { label: "AI summary", text: String(a.aiSummary).slice(0, 600) } : undefined,
       };
     } else if (b.status !== "follow_up" && a.status === "follow_up") {
       evt = {
@@ -114,7 +131,7 @@ export const notifyOnSubmissionWrite = onDocumentWritten(
         recipients: "reviewers",
         subject: `Manager replied — ${title}`,
         intro: `${a.submitterName} replied on their ${typeLabel}.`,
-        quote: { label: `${a.submitterName} wrote`, text: String(newest.content ?? "") },
+        quote: { label: `${a.submitterName} wrote`, text: String(newest.content ?? "").slice(0, 600) },
       };
     }
     if (!evt) return;
@@ -148,19 +165,20 @@ export const notifyOnSubmissionWrite = onDocumentWritten(
       return;
     }
 
+    const badge = EVENT_BADGE[evt.kind] ?? EVENT_BADGE.created;
     const sent = await sendCardEmail(makeTransport(), {
       to,
       subject: evt.subject,
+      subjectContext: badge.context,
+      urgent: badge.urgent,
       intro: evt.intro,
-      rows: [
-        ["Territory", String(a.territory)],
-        ["Type", typeLabel],
-        ["Month", monthLabel(String(a.reportingMonth))],
-        ["Submitted by", String(a.submitterName ?? a.submittedBy)],
-        ["Status", String(a.status)],
-      ],
+      territory: String(a.territory),
+      typeLabel,
+      monthLabel: monthLabel(String(a.reportingMonth)),
+      submittedBy: String(a.submitterName ?? a.submittedBy),
+      statusLabel: STATUS_LABELS[String(a.status)] ?? String(a.status),
       quote: evt.quote,
-      cta: { label: "View in HrCadence", url: `${APP_URL.value()}/#/submissions?submission=${id}` },
+      cta: { label: badge.cta, url: `${APP_URL.value()}/#/submissions?submission=${id}` },
     });
     if (!sent) return; // failure logged in sendCardEmail; no echo, no retry storm
 
