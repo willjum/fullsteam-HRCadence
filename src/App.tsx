@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "./lib/auth";
 import { useTheme } from "./theme/ThemeContext";
 import { useNav } from "./lib/navigation";
 import PulseSignIn from "./components/auth/PulseSignIn";
+import KalendsLogo from "./components/brand/KalendsLogo";
 import UsersTab from "./components/users/UsersTab";
 import SubmissionsPage from "./components/feed/SubmissionsPage";
 import AnalyticsPage from "./components/analytics/AnalyticsPage";
@@ -11,6 +12,8 @@ import TerritoryProfile from "./components/territory/TerritoryProfile";
 import ReworkDashboard from "./rework/ReworkDashboard";
 import AppShell from "./components/shell/AppShell";
 import FormModal from "./forms/FormModal";
+import type { Submission } from "./types/models";
+import { canManageUsers } from "./lib/visibility";
 import { ShieldAlert } from "lucide-react";
 
 function Spinner() {
@@ -36,9 +39,10 @@ function NotProvisioned() {
   return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: theme.appBg }}>
       <div
-        className="max-w-md mx-4 rounded-2xl p-8 text-center flex flex-col items-center gap-4"
+        className="max-w-md min-w-0 [overflow-wrap:anywhere] mx-4 rounded-2xl p-8 text-center flex flex-col items-center gap-4"
         style={{ background: theme.panelBg, border: `1px solid ${theme.panelBorder}` }}
       >
+        <KalendsLogo onDark={theme.isDark} width={142} />
         <div
           className="w-12 h-12 rounded-xl flex items-center justify-center"
           style={{ background: theme.urgentAlertBg, border: `1px solid ${theme.urgentAlertBorder}` }}
@@ -48,10 +52,9 @@ function NotProvisioned() {
         <h1 className="font-semibold" style={{ color: theme.panelTitle }}>
           Account not set up yet
         </h1>
-        <p className="text-sm" style={{ color: theme.emptySub }}>
+        <p className="text-sm" style={{ color: theme.navInactiveText }}>
           You're signed in as <strong>{user?.email}</strong>, but this account
-          hasn't been added to HrCadence. Ask an admin (Will, Carmen, Jennifer,
-          Brenda, or Laz) to add you on the Users tab.
+          hasn't been added to Kalends. Ask an administrator to add you on the Users tab.
         </p>
         <button
           onClick={signOutUser}
@@ -68,22 +71,32 @@ function NotProvisioned() {
 function Main() {
   const { page, setPage } = useNav();
   const { appUser } = useAuth();
-  const [formOpen, setFormOpen] = useState(false);
-  // DASHBOARD-REWORK feature flag — admin-set per user; remove at default-on.
+  const [form, setForm] = useState<{ type?: Submission["type"] } | null>(null);
+  const onNewUpdate = (type?: Submission["type"]) => setForm({ type });
   const rework = appUser?.dashboardRework === true;
+  const manager = rework && appUser?.role === "submitter";
+  const unavailable = (page === "users" && !canManageUsers(appUser))
+    || (manager && (page === "analytics" || page === "territory"));
 
+  // Preserve valid saved links. A hidden page should never mount its listeners.
+  useEffect(() => {
+    if (unavailable) setPage("dashboard");
+  }, [unavailable, setPage]);
+
+  if (unavailable) return <Spinner />;
   return (
-    <AppShell onNewUpdate={() => setFormOpen(true)}>
-      {formOpen && (
+    <AppShell onNewUpdate={() => onNewUpdate()}>
+      {form && (
         <FormModal
-          onClose={() => {
-            setFormOpen(false);
-            setPage("submissions");
+          initialType={form.type}
+          onClose={(submitted) => {
+            setForm(null);
+            if (submitted) setPage("submissions", rework ? { scope: "own" } : {});
           }}
         />
       )}
       {page === "users" && <UsersTab />}
-      {page === "dashboard" && (rework ? <ReworkDashboard onNewUpdate={() => setFormOpen(true)} /> : <DashboardPage />)}
+      {page === "dashboard" && (rework ? <ReworkDashboard onNewUpdate={onNewUpdate} /> : <DashboardPage />)}
       {page === "submissions" && <SubmissionsPage />}
       {page === "analytics" && <AnalyticsPage />}
       {page === "territory" && <TerritoryProfile />}
@@ -96,5 +109,5 @@ export default function App() {
   if (loading) return <Spinner />;
   if (!user) return <PulseSignIn />;
   if (!appUser) return <NotProvisioned />;
-  return <Main />;
+  return <Main key={appUser.email} />;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/auth";
@@ -12,14 +12,19 @@ import {
   reportingMonthOptions,
   TYPES,
 } from "./registry";
+import type { Submission } from "../types/models";
+import { useDialogFocus } from "../components/ui/useDialogFocus";
 import FieldInput from "./FieldInput";
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 
-export default function FormModal({ onClose }: { onClose: () => void }) {
+export default function FormModal({ initialType, onClose }: {
+  initialType?: Submission["type"];
+  onClose: (submitted: boolean) => void;
+}) {
   const { theme } = useTheme();
   const { appUser } = useAuth();
 
-  const [typeId, setTypeId] = useState<string>("monthly_update");
+  const [typeId, setTypeId] = useState<string>(initialType ?? "monthly_update");
   const [territory, setTerritory] = useState(appUser?.ownTerritory ?? "");
   const [reportingMonth, setReportingMonth] = useState(currentReportingMonth());
   const [values, setValues] = useState<Record<string, string>>({});
@@ -36,12 +41,18 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
   const totalSteps = config.steps.length + 1;
   const territoryLocked = Boolean(appUser?.ownTerritory);
 
-  // Close on Escape
+  const [checking, setChecking] = useState(false);
+  const dismiss = () => { if (!submitting) onClose(done); };
+  const dialog = useDialogFocus(dismiss);
+  const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+    body.current?.scrollTo(0, 0);
+    dialog.current?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+  }, [step, done, dialog]);
+  useEffect(() => {
+    if (error) body.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: "nearest" });
+    else if (touchedNext) body.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [error, touchedNext]);
 
   const stepFields = useMemo(
     () =>
@@ -64,22 +75,24 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
 
     // Leaving Basics on a one-per-month type → dedupe check.
     if (step === 0 && config.onePerMonth && appUser) {
-      const snap = await getDocs(
-        query(collection(db, "submissions"), where("submittedBy", "==", appUser.email))
-      );
-      const dup = snap.docs.some((d) => {
-        const s = d.data();
-        return (
-          s.type === config.id &&
-          s.territory === territory &&
-          s.reportingMonth === reportingMonth
+      setChecking(true);
+      try {
+        const snap = await getDocs(
+          query(collection(db, "submissions"), where("submittedBy", "==", appUser.email))
         );
-      });
-      if (dup) {
-        setError(
-          `A ${config.label} for ${territory} — ${monthLabel(reportingMonth)} was already submitted. Use a Mid-Month Update to add more this month.`
-        );
+        const dup = snap.docs.some(d => {
+          const s = d.data();
+          return s.type === config.id && s.territory === territory && s.reportingMonth === reportingMonth;
+        });
+        if (dup) {
+          setError(`A ${config.label} for ${territory} — ${monthLabel(reportingMonth)} was already submitted. Use a Mid-Month Update to add more this month.`);
+          return;
+        }
+      } catch {
+        setError("We couldn’t check for an existing update. Please try again.");
         return;
+      } finally {
+        setChecking(false);
       }
     }
 
@@ -119,15 +132,10 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <>
-      <div
-        className="fixed inset-0 z-40"
-        style={{ background: "rgba(0,0,0,0.45)" }}
-        onClick={onClose}
-      />
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+    <dialog className="k-dialog k-form" ref={dialog} aria-labelledby="update-title"
+      onClick={e => { if (e.target === e.currentTarget) dismiss(); }}>
         <div
-          className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl pointer-events-auto overflow-hidden"
+          className="w-full flex flex-col overflow-hidden k-form-inner"
           style={{
             background: theme.drawerBg,
             border: `1px solid ${theme.drawerBorder}`,
@@ -140,7 +148,7 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
             style={{ borderBottom: `1px solid ${theme.drawerHeaderBorder}` }}
           >
             <div>
-              <h2 className="font-semibold" style={{ color: theme.drawerTitle }}>
+              <h2 id="update-title" tabIndex={-1} aria-live="polite" className="font-semibold" style={{ color: theme.drawerTitle }}>
                 {done ? "Update submitted" : "New Update"}
               </h2>
               {!done && (
@@ -152,7 +160,7 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
             </div>
             <button
               aria-label="Close"
-              onClick={onClose}
+              onClick={dismiss} disabled={submitting}
               className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
               style={{
                 background: theme.drawerCloseBg,
@@ -165,7 +173,7 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
           </div>
 
           {/* Body */}
-          <div className="flex-1 overflow-y-auto p-6">
+          <div ref={body} className="flex-1 min-h-0 overflow-y-auto p-6">
             {done ? (
               <div className="flex flex-col items-center text-center gap-3 py-8">
                 <div
@@ -183,7 +191,7 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
                 </p>
               </div>
             ) : step === 0 ? (
-              <div className="flex flex-col gap-5">
+              <fieldset disabled={checking} className="flex flex-col gap-5 min-w-0">
                 {/* Type */}
                 <div>
                   <label className="block text-sm font-medium mb-2" style={{ color: theme.drawerDetailKey }}>
@@ -194,7 +202,12 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
                       <button
                         key={t.id}
                         type="button"
-                        onClick={() => setTypeId(t.id)}
+                        aria-pressed={typeId === t.id}
+                        onClick={() => {
+                          setTypeId(t.id);
+                          setError(null);
+                          setTouchedNext(false);
+                        }}
                         className="text-left rounded-xl p-4 cursor-pointer"
                         style={
                           typeId === t.id
@@ -228,6 +241,8 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
                     Territory
                   </label>
                   <select
+                    aria-label="Territory"
+                    aria-invalid={touchedNext && !territory}
                     value={territory}
                     onChange={(e) => setTerritory(e.target.value)}
                     disabled={territoryLocked}
@@ -258,6 +273,7 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
                       Reporting month
                     </label>
                     <select
+                      aria-label="Reporting month"
                       value={reportingMonth}
                       onChange={(e) => setReportingMonth(e.target.value)}
                       className="w-full text-sm rounded-xl px-3 py-2.5 cursor-pointer"
@@ -269,14 +285,14 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
                     </select>
                   </div>
                 )}
-              </div>
+              </fieldset>
             ) : (
               <div className="flex flex-col gap-6">
                 {stepFields.map((f) => {
                   const invalid = touchedNext && !!f.required && (values[f.id] ?? "").trim() === "";
                   return (
                     <div key={f.id}>
-                      <label className="block text-sm font-medium mb-2 leading-snug" style={{ color: theme.drawerDetailKey }}>
+                      <label htmlFor={"update-" + f.id} className="block text-sm font-medium mb-2 leading-snug" style={{ color: theme.drawerDetailKey }}>
                         {f.label}
                         {!f.required && (
                           <span className="ml-1 font-normal" style={{ color: theme.emptySub }}>
@@ -302,7 +318,7 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
             )}
 
             {error && (
-              <p
+              <p role="alert"
                 className="text-sm mt-4 rounded-xl p-3"
                 style={{
                   background: theme.urgentAlertBg,
@@ -322,7 +338,7 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
           >
             {done ? (
               <button
-                onClick={onClose}
+                onClick={dismiss} disabled={submitting}
                 className="ml-auto text-sm rounded-lg px-4 py-2 font-medium cursor-pointer"
                 style={{ background: theme.ctaBg, border: `1px solid ${theme.ctaBorder}`, color: theme.ctaText }}
               >
@@ -335,7 +351,7 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
                     setTouchedNext(false);
                     setStep((s) => Math.max(0, s - 1));
                   }}
-                  disabled={step === 0}
+                  disabled={step === 0 || submitting}
                   className="flex items-center gap-1.5 text-sm rounded-lg px-3 py-2 cursor-pointer disabled:opacity-40"
                   style={{ background: theme.clearBg, border: `1px solid ${theme.clearBorder}`, color: theme.clearText }}
                 >
@@ -352,11 +368,11 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
                 </div>
                 {step < totalSteps - 1 ? (
                   <button
-                    onClick={next}
+                    onClick={next} disabled={checking}
                     className="flex items-center gap-1.5 text-sm rounded-lg px-4 py-2 font-medium cursor-pointer"
                     style={{ background: theme.ctaBg, border: `1px solid ${theme.ctaBorder}`, color: theme.ctaText }}
                   >
-                    Next <ChevronRight size={14} />
+                    {checking ? "Checking…" : "Next"} <ChevronRight size={14} />
                   </button>
                 ) : (
                   <button
@@ -372,7 +388,6 @@ export default function FormModal({ onClose }: { onClose: () => void }) {
             )}
           </div>
         </div>
-      </div>
-    </>
+    </dialog>
   );
 }

@@ -73,7 +73,7 @@ service cloud.firestore {
         && request.resource.data.type in ['monthly_update', 'mid_month', 'urgent_flag']
         && request.resource.data.territory is string
         && request.resource.data.territory.size() > 0
-        && !request.resource.data.keys().hasAny(['aiSummary', 'flags'])
+        && !request.resource.data.keys().hasAny(['aiSummary', 'flags', 'imported'])
         && request.resource.data.urgent == false
         && request.resource.data.notes is list
         && request.resource.data.notes.size() == 0

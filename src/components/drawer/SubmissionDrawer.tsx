@@ -1,12 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTheme } from "../../theme/ThemeContext";
 import { useAuth } from "../../lib/auth";
 import { useNav } from "../../lib/navigation";
 import { canAct } from "../../lib/visibility";
 import { FLAG_LABELS, QUESTIONS, Status, STATUSES } from "../../lib/constants";
-import { statusMeta, typeMeta, relTime } from "../../lib/status";
+import { isLiveUrgent, statusMeta, typeMeta, relTime } from "../../lib/status";
 import { addNote, monthLabel, TYPE_LABELS, updateStatus } from "../../lib/submissions";
 import type { Submission } from "../../types/models";
+import { useDialogFocus } from "../ui/useDialogFocus";
 import StatusBadge from "../feed/StatusBadge";
 import { AlertTriangle, Send, Sparkles, X } from "lucide-react";
 
@@ -14,29 +15,47 @@ type Tab = "details" | "timeline";
 
 export default function SubmissionDrawer({
   submission: s,
+  initialTab,
   onClose,
 }: {
   submission: Submission;
+  initialTab?: Tab;
   onClose: () => void;
 }) {
   const { theme } = useTheme();
   const { appUser } = useAuth();
   const { setPage } = useNav();
-  const [tab, setTab] = useState<Tab>("details");
+  const personal = appUser?.email === s.submittedBy;
+  const manager = appUser?.dashboardRework && appUser.role === "submitter";
+  const openingTab = initialTab ?? (personal && s.status === "follow_up" ? "timeline" : "details");
+  const dialog = useDialogFocus(onClose);
+  const body = useRef<HTMLDivElement>(null);
+  const [tab, setTab] = useState<Tab>(openingTab);
   const [noteDraft, setNoteDraft] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
+
   // Gotcha #3: the drawer is reused across cards — reset ALL per-item state.
   useEffect(() => {
-    setTab("details");
+    setTab(openingTab);
+    setError("");
+    setSent(false);
     setNoteDraft("");
     setBusy(false);
-  }, [s.id]);
+    // A live status change must not reset a draft.
+  }, [s.id, initialTab]);
+
+  useEffect(() => {
+    const area = body.current;
+    if (area) area.scrollTop = tab === "timeline" ? area.scrollHeight : 0;
+  }, [tab, s.id, s.notes.length]);
 
   const mayAct = appUser ? canAct(appUser, s) : false;
   // TAB1: submitters may REPLY (append notes) on their own submissions —
   // rules enforce append-only; status actions stay reviewer-only (mayAct).
-  const mayReply = mayAct || appUser?.email === s.submittedBy;
+  const mayReply = mayAct || personal;
   const activeFlags = Object.entries(s.flags ?? {}).filter(([, v]) => v);
 
   const timeline = [
@@ -50,30 +69,36 @@ export default function SubmissionDrawer({
     ...s.notes,
   ].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 
-  const submitNote = async () => {
-    if (!appUser || !noteDraft.trim()) return;
+  const save = async (status?: Status) => {
+    if (!appUser || busy || (!status && !noteDraft.trim())) return;
     setBusy(true);
-    await addNote(s.id, appUser, noteDraft.trim());
-    setNoteDraft("");
-    setBusy(false);
+    setError("");
+    setSent(false);
+    try {
+      if (status) await updateStatus(s.id, status, appUser);
+      else {
+        await addNote(s.id, appUser, noteDraft.trim());
+        setNoteDraft("");
+        setSent(true);
+      }
+    } catch {
+      setError(status ? "Status wasn’t saved. Please try again." : "Your message wasn’t sent. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const tm = typeMeta(theme, s.type);
   const typeBadge = { background: tm.bg, color: tm.text };
 
   return (
-    <>
-      {/* Scrim */}
-      <div className="fixed inset-0 z-30" style={{ background: "rgba(0,0,0,0.35)" }} onClick={onClose} />
-
-      <aside
-        className="fixed right-3 top-3 bottom-3 z-40 flex flex-col rounded-2xl overflow-hidden"
+    <dialog ref={dialog} className="k-dialog k-drawer" aria-labelledby="submission-title"
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="k-drawer-inner flex flex-col"
         style={{
-          width: "min(clamp(560px, 46vw, 760px), calc(100vw - 24px))",
           background: theme.drawerBg,
           border: `1px solid ${theme.drawerBorder}`,
           boxShadow: theme.drawerShadow,
-          animation: "fssDrawerIn 0.22s ease",
         }}
       >
         {/* ── Header ──────────────────────────────────────────────── */}
@@ -83,7 +108,8 @@ export default function SubmissionDrawer({
               {/* Reference pill: period · territory */}
               <button
                 onClick={() => { onClose(); setPage("territory", { t: s.territory }); }}
-                title={`Open ${s.territory}'s territory profile`}
+                disabled={manager}
+                title={manager ? undefined : `Open ${s.territory}'s territory profile`}
                 className="text-[11px] font-medium tracking-wide rounded-md px-2 py-1 uppercase cursor-pointer transition-colors"
                 style={{
                   background: theme.drawerIdBg,
@@ -93,7 +119,7 @@ export default function SubmissionDrawer({
                 onMouseEnter={(e) => (e.currentTarget.style.color = theme.brandAccentText)}
                 onMouseLeave={(e) => (e.currentTarget.style.color = theme.drawerIdColor)}
               >
-                {monthLabel(s.reportingMonth)} · {s.territory} ↗
+                {monthLabel(s.reportingMonth)} · {s.territory}{!manager && " ↗"}
               </button>
               <span
                 className="text-xs font-medium rounded-full px-2.5 py-1"
@@ -104,7 +130,7 @@ export default function SubmissionDrawer({
               >
                 {TYPE_LABELS[s.type]}
               </span>
-              {s.urgent && (
+              {isLiveUrgent(s) && s.type !== "urgent_flag" && (
                 <span
                   className="inline-flex items-center gap-1 text-xs font-medium rounded-full px-2 py-1"
                   style={{
@@ -119,6 +145,7 @@ export default function SubmissionDrawer({
             </div>
             <button
               aria-label="Close"
+              autoFocus
               onClick={onClose}
               className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
               style={{
@@ -132,7 +159,7 @@ export default function SubmissionDrawer({
           </div>
 
           <div className="mt-3 flex items-center justify-between gap-3 flex-wrap">
-            <h2 className="text-lg font-semibold tracking-tight" style={{ color: theme.drawerTitle }}>
+            <h2 id="submission-title" className="text-lg font-semibold tracking-tight" style={{ color: theme.drawerTitle }}>
               {s.territory}
             </h2>
             <StatusBadge status={s.status} />
@@ -149,20 +176,16 @@ export default function SubmissionDrawer({
           </div>
 
           {/* Status actions */}
-          {mayAct && (
-            <div className="mt-4 flex flex-wrap gap-2">
+          {/* Keep authorized status controls in Details, away from a personal reply. */}
+          {mayAct && (!personal || tab === "details") && (
+            <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Change status">
               {STATUSES.filter((st) => st !== s.status).map((st: Status) => {
                 const m = statusMeta(theme, st);
                 return (
                   <button
                     key={st}
                     disabled={busy}
-                    onClick={async () => {
-                      if (!appUser) return;
-                      setBusy(true);
-                      await updateStatus(s.id, st, appUser);
-                      setBusy(false);
-                    }}
+                    onClick={() => save(st)}
                     className="text-sm font-medium rounded-lg px-3 py-1.5 cursor-pointer disabled:opacity-50"
                     style={{
                       background: m.bg,
@@ -187,6 +210,7 @@ export default function SubmissionDrawer({
             ).map((t) => (
               <button
                 key={t.id}
+                aria-pressed={tab === t.id}
                 onClick={() => setTab(t.id)}
                 className="relative pb-2.5 text-sm cursor-pointer"
                 style={{ color: tab === t.id ? theme.drawerTabActive : theme.drawerTabInactive }}
@@ -204,7 +228,7 @@ export default function SubmissionDrawer({
         </div>
 
         {/* ── Body ────────────────────────────────────────────────── */}
-        <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-5">
+        <div ref={body} className="k-drawer-body flex-1 min-h-0 overflow-y-auto p-5 flex flex-col gap-5">
           {tab === "details" ? (
             <>
               {/* AI summary + flags */}
@@ -311,6 +335,8 @@ export default function SubmissionDrawer({
           )}
         </div>
 
+        {error && <p role="alert" className="px-4 py-2" style={{ color: theme.urgentAlertText }}>{error}</p>}
+        {sent && <p role="status" className="px-4 py-2" style={{ color: theme.badgeApprovedText }}>Message sent</p>}
         {/* Note composer — pinned, Timeline tab only */}
         {mayReply && tab === "timeline" && (
           <div
@@ -319,10 +345,12 @@ export default function SubmissionDrawer({
           >
             <textarea
               value={noteDraft}
-              onChange={(e) => setNoteDraft(e.target.value)}
-              placeholder="Add a note…"
+              onChange={(e) => { setNoteDraft(e.target.value); setSent(false); }}
+              readOnly={busy}
+              aria-label={personal ? "Reply to HR" : "Add a note"}
+              placeholder={personal ? "Reply to HR…" : "Add a note…"}
               rows={2}
-              className="flex-1 text-sm rounded-xl px-3 py-2 resize-none"
+              className="flex-1 min-w-0 text-sm rounded-xl px-3 py-2 resize-none"
               style={{
                 background: theme.searchBg,
                 border: `1px solid ${theme.searchBorder}`,
@@ -330,9 +358,9 @@ export default function SubmissionDrawer({
               }}
             />
             <button
-              aria-label="Send note"
+              aria-label={personal ? "Send reply" : "Send note"}
               disabled={busy || !noteDraft.trim()}
-              onClick={submitNote}
+              onClick={() => save()}
               className="w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer disabled:opacity-40"
               style={{
                 background: theme.ctaBg,
@@ -344,7 +372,7 @@ export default function SubmissionDrawer({
             </button>
           </div>
         )}
-      </aside>
-    </>
+      </div>
+    </dialog>
   );
 }

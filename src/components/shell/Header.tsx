@@ -2,193 +2,126 @@ import { useEffect, useRef, useState } from "react";
 import { useTheme } from "../../theme/ThemeContext";
 import { useNav, Page } from "../../lib/navigation";
 import { useAuth } from "../../lib/auth";
+import { initials } from "../../lib/users";
+import KalendsLogo from "../brand/KalendsLogo";
 import AppearanceModal from "./AppearanceModal";
-import { ChevronDown, LogOut, Moon, Palette, Plus, Search, Sun } from "lucide-react";
+import MobileNavigation from "./MobileNavigation";
+import { LogOut, Menu, Moon, Palette, Plus, Search, Sun, X } from "lucide-react";
 
-const TITLES: Record<Page, { title: string; subtitle: string }> = {
-  dashboard: { title: "Dashboard", subtitle: "What needs HR attention" },
-  submissions: { title: "Submissions", subtitle: "Territory updates feed" },
-  analytics: { title: "Analytics", subtitle: "Trends, flags & territory heatmap" },
-  users: { title: "Users", subtitle: "Roles & territory assignments" },
-  territory: { title: "Territory Profile", subtitle: "History, flags & open items" },
+const TITLES: Record<Page, string> = {
+  dashboard: "Overview", submissions: "Submissions", analytics: "Analytics",
+  users: "Users", territory: "Territory profile",
 };
-
-function initialsOf(name: string): string {
-  return name.split(" ").map((p) => p[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
-}
 
 export default function Header({ onNewUpdate }: { onNewUpdate: () => void }) {
   const { theme, setFamily } = useTheme();
-  const { page, setPage } = useNav();
+  const { page, params, setPage } = useNav();
   const { appUser, signOutUser } = useAuth();
-  const t = TITLES[page];
+  const manager = appUser?.dashboardRework && appUser.role === "submitter";
+  const title = manager ? (page === "submissions" ? "History" : "My updates")
+    : page === "dashboard" && !appUser?.dashboardRework ? "Dashboard" : TITLES[page];
+  const [panel, setPanel] = useState<"menu" | "search" | "account" | "appearance" | null>(null);
+  const [q, setQ] = useState(params.q ?? "");
+  const input = useRef<HTMLInputElement>(null);
+  const searchTrigger = useRef<HTMLButtonElement>(null);
+  const account = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
 
-  const [q, setQ] = useState("");
-  const [focused, setFocused] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [appearanceOpen, setAppearanceOpen] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  // ⌘K / Ctrl+K focuses search (Purchasing parity).
+  useEffect(() => { setQ(params.q ?? ""); }, [params.q, page]);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+    if (panel === "search") input.current?.focus();
+  }, [panel]);
+
+  useEffect(() => {
+    function keys(e: KeyboardEvent) {
+      if (document.querySelector("dialog[open]")) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        inputRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  // Close the user menu on outside click.
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
-    };
-    window.addEventListener("mousedown", onDown);
-    return () => window.removeEventListener("mousedown", onDown);
-  }, [menuOpen]);
-
-  const submitSearch = () => {
-    const query = q.trim();
-    setPage("submissions", query ? { q: query } : {});
-    inputRef.current?.blur();
-  };
-
-  const segment = (family: "dark" | "light", label: string, Icon: typeof Moon) => {
-    const active = theme.isDark === (family === "dark");
-    return (
-      <button
-        onClick={() => setFamily(family)}
-        className="flex items-center gap-1.5 text-sm rounded-lg px-3 py-1.5 cursor-pointer transition-colors"
-        style={
-          active
-            ? { background: theme.filterBtnActiveBg, border: `1px solid ${theme.filterBtnActiveBorder}`, color: theme.filterBtnActiveText }
-            : { border: "1px solid transparent", color: theme.filterBtnText }
+        setPanel("search");
+        input.current?.focus();
+      } else if (e.key === "Escape") {
+        if (panel === "account") account.current?.focus();
+        if (input.current === document.activeElement) {
+          input.current?.blur();
+          searchTrigger.current?.focus();
         }
-      >
-        <Icon size={13} />
-        {label}
-      </button>
-    );
-  };
+        setPanel(null);
+      }
+    }
+    function outside(e: Event) {
+      if (panel === "account" && !menu.current?.contains(e.target as Node)) {
+        // Moving focus into a newly mounted dialog can fire before effect cleanup.
+        setPanel(current => current === "account" ? null : current);
+      }
+    }
+    document.addEventListener("keydown", keys);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("keydown", keys);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
+  }, [panel]);
 
   return (
-    <header
-      className="sticky top-0 z-10 flex items-center gap-4 px-8 h-16 shrink-0"
-      style={{ background: theme.headerBg, borderBottom: `1px solid ${theme.headerBorder}` }}
-    >
-      <div className="shrink-0">
-        <h1 className="text-2xl font-semibold tracking-tight leading-tight" style={{ color: theme.headerTitle }}>
-          {t.title}
-        </h1>
-        <p className="text-xs" style={{ color: theme.headerSubtitle }}>
-          {t.subtitle}
-        </p>
-      </div>
-
-      {/* Search — filters the submissions feed */}
-      <div className="flex-1 flex justify-center px-2 min-w-0">
-        <div
-          className="flex items-center gap-2.5 rounded-xl px-3.5 h-10 w-full max-w-md transition-colors"
-          style={{
-            background: focused ? theme.searchFocusBg : theme.searchBg,
-            border: `1px solid ${focused ? theme.searchFocusBorder : theme.searchBorder}`,
-            boxShadow: focused ? theme.searchFocusShadow : "none",
-          }}
-        >
-          <Search size={14} className="shrink-0" style={{ color: theme.searchIconColor }} />
-          <input
-            ref={inputRef}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onFocus={() => setFocused(true)}
-            onBlur={() => setFocused(false)}
-            onKeyDown={(e) => { if (e.key === "Enter") submitSearch(); }}
-            placeholder="Search updates, territories, people..."
-            className="flex-1 min-w-0 bg-transparent outline-none text-sm"
-            style={{ color: theme.searchColor }}
-          />
-          <span
-            className="shrink-0 rounded-md px-1.5 py-0.5 text-[10px]"
-            style={{ background: theme.kbdBg, border: `1px solid ${theme.kbdBorder}`, color: theme.kbdColor }}
-          >
-            ⌘K
-          </span>
-        </div>
-      </div>
-
-      {/* Dark / Light segmented toggle */}
-      <div
-        className="hidden md:flex items-center gap-0.5 rounded-xl p-1 shrink-0"
-        style={{ background: theme.bellBg, border: `1px solid ${theme.bellBorder}` }}
-      >
-        {segment("dark", "Dark", Moon)}
-        {segment("light", "Light", Sun)}
-      </div>
-
-      {/* New Update CTA (Purchasing-parity header placement) */}
-      <button
-        onClick={onNewUpdate}
-        className="hidden sm:flex items-center gap-2 rounded-xl px-4 h-10 text-sm font-medium cursor-pointer transition-colors shrink-0"
-        style={{ background: theme.ctaBg, border: `1px solid ${theme.ctaBorder}`, color: theme.ctaText }}
-        onMouseEnter={(e) => (e.currentTarget.style.background = theme.ctaHoverBg)}
-        onMouseLeave={(e) => (e.currentTarget.style.background = theme.ctaBg)}
-      >
-        <Plus size={15} />
-        New Update
-      </button>
-
-      {/* User pill + menu */}
-      <div className="relative shrink-0" ref={menuRef}>
-        <button
-          onClick={() => setMenuOpen((v) => !v)}
-          className="flex items-center gap-2.5 rounded-xl pl-1.5 pr-2.5 h-10 cursor-pointer transition-colors"
-          style={{ background: theme.userPillBg, border: `1px solid ${theme.userPillBorder}` }}
-          onMouseEnter={(e) => (e.currentTarget.style.background = theme.userPillHoverBg)}
-          onMouseLeave={(e) => (e.currentTarget.style.background = theme.userPillBg)}
-        >
-          <span
-            className="w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-semibold"
-            style={{ background: theme.ctaIconBg, color: theme.ctaIconColor }}
-          >
-            {initialsOf(appUser?.displayName ?? "?")}
-          </span>
-          <span className="hidden lg:block text-sm" style={{ color: theme.userPillText }}>
-            {appUser?.displayName.split(" ")[0]} {appUser?.displayName.split(" ")[1]?.[0]}.
-          </span>
-          <ChevronDown size={13} style={{ color: theme.userPillCaret }} />
+    <>
+      <header className="k-header" style={{ background: theme.headerBg, borderBottom: "1px solid " + theme.headerBorder }}>
+        <button className="k-icon k-mobile" aria-label="Open navigation" aria-haspopup="dialog"
+          aria-expanded={panel === "menu"} onClick={() => setPanel("menu")}><Menu size={20} /></button>
+        <button className="k-mobile k-home" aria-label="Kalends home" onClick={() => setPage("dashboard")}>
+          <KalendsLogo onDark={theme.isDark} width={110} />
         </button>
-
-        {menuOpen && (
-          <div
-            className="absolute right-0 top-full mt-2 min-w-44 rounded-xl overflow-hidden z-30"
-            style={{ background: theme.notifBg, border: `1px solid ${theme.notifBorder}`, boxShadow: theme.notifShadow }}
-          >
-            <button
-              onClick={() => { setMenuOpen(false); setAppearanceOpen(true); }}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm cursor-pointer text-left"
-              style={{ color: theme.userWidgetName }}
-            >
-              <Palette size={14} style={{ color: theme.userWidgetSettings }} />
-              Appearance…
-            </button>
-            <button
-              onClick={signOutUser}
-              className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm cursor-pointer text-left"
-              style={{ color: theme.userWidgetName, borderTop: `1px solid ${theme.notifHeaderBorder}` }}
-            >
-              <LogOut size={14} style={{ color: theme.userWidgetSettings }} />
-              Sign out
-            </button>
-          </div>
-        )}
-      </div>
-
-      {appearanceOpen && <AppearanceModal onClose={() => setAppearanceOpen(false)} />}
-    </header>
+        <h1 className="k-heading">{title}</h1>
+        <div className="k-search-space">
+          <button ref={searchTrigger} aria-label="Search updates" aria-expanded={panel === "search"}
+            className="k-icon k-mobile" onClick={() => setPanel("search")}><Search size={18} /></button>
+          <form role="search" className={"k-search" + (panel === "search" ? " k-open" : "")}
+            onSubmit={e => {
+              e.preventDefault();
+              setPage("submissions", q.trim() ? { q: q.trim() } : {});
+              input.current?.blur();
+              setPanel(null);
+            }}
+            style={{ background: theme.searchBg, borderColor: theme.searchBorder, color: theme.searchColor }}>
+            <button aria-label="Run search" className="k-icon"><Search size={16} /></button>
+            <input ref={input} value={q} onChange={e => setQ(e.target.value)}
+              aria-label="Search updates" type="search" placeholder="Search updates" enterKeyHint="search" />
+            <kbd aria-hidden>⌘ K</kbd>
+            <button className="k-mobile k-icon" type="button" aria-label="Close search"
+              onClick={() => { setPanel(null); searchTrigger.current?.focus(); }}><X size={18} /></button>
+          </form>
+        </div>
+        <button className="k-icon k-family" aria-label={theme.isDark ? "Use light theme" : "Use dark theme"}
+          title={theme.isDark ? "Use light theme" : "Use dark theme"}
+          onClick={() => setFamily(theme.isDark ? "light" : "dark")}>
+          {theme.isDark ? <Sun size={17} /> : <Moon size={17} />}
+        </button>
+        <button aria-label="New Update" title="New Update" className="k-new" onClick={onNewUpdate}
+          style={{ background: theme.ctaBg, borderColor: theme.ctaBorder, color: theme.ctaText }}>
+          <Plus size={18} /><span>New Update</span>
+        </button>
+        <div className="relative shrink-0" ref={menu}>
+          <button ref={account} aria-label="Account settings" aria-expanded={panel === "account"}
+            className="k-icon" onClick={() => setPanel(panel === "account" ? null : "account")}>
+            <span className="k-avatar" style={{ background: theme.rowAvatarBg, color: theme.rowAvatarColor }}>
+              {initials(appUser?.displayName ?? "?")}
+            </span>
+          </button>
+          {panel === "account" && (
+            <div className="k-account" style={{ background: theme.notifBg, borderColor: theme.notifBorder, boxShadow: theme.notifShadow }}>
+              <p className="px-3 pb-2 pt-1 text-sm font-medium">{appUser?.displayName}</p>
+              <button className="k-nav-link" onClick={() => { account.current?.focus(); setPanel("appearance"); }}>
+                <Palette size={16} />Appearance…
+              </button>
+              <button className="k-nav-link" onClick={signOutUser}><LogOut size={16} />Sign out</button>
+            </div>
+          )}
+        </div>
+        {panel === "menu" && <MobileNavigation onClose={() => setPanel(null)} />}
+        {panel === "appearance" && <AppearanceModal onClose={() => setPanel(null)} />}
+      </header>
+      <h1 className="k-mobile k-heading">{title}</h1>
+    </>
   );
 }

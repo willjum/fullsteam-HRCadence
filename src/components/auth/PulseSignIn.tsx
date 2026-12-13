@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { useAuth } from "../../lib/auth";
+import KalendsLogo from "../brand/KalendsLogo";
 
 // "Monthly Pulse" sign-in page (Figma Make design, July 2026 refresh).
 // All styling lives in src/styles/pulse-signin.css, scoped under .cadence-root.
@@ -33,23 +34,9 @@ export default function PulseSignIn() {
     <div className="cadence-root">
       <div className="cadence-shell mx-auto flex min-h-svh flex-col">
         <header className="cadence-header relative z-10 flex items-center justify-between gap-4">
-          <div className="flex shrink-0 items-center gap-3">
-            <span className="cadence-mark grid size-10 place-items-center" aria-hidden="true">
-              <svg width="23" height="23" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M2.5 12h4l2.8-5.5 4.2 11 2.8-5.5h5.2"
-                  stroke="currentColor"
-                  strokeWidth="1.65"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path d="M20.5 10.9h2.2v2.2h-2.2z" fill="currentColor" />
-              </svg>
-            </span>
-            <div>
-              <p className="cadence-wordmark">HrCadence</p>
-              <p className="cadence-mono cadence-brand-caption">HR Territory Updates</p>
-            </div>
+          <div className="cadence-brand">
+            <KalendsLogo onDark width={162} />
+            <p className="cadence-brand-caption">People Operations Platform</p>
           </div>
 
           <span className="cadence-mono cadence-workspace inline-flex items-center gap-2">
@@ -69,7 +56,7 @@ export default function PulseSignIn() {
           <div className="cadence-intro relative z-10 min-w-0">
             <p className="cadence-mono cadence-eyebrow flex items-center gap-2.5">
               <span aria-hidden="true" />
-              People Operations
+              Territory Updates
             </p>
             <h1 id="page-title" className="cadence-title">
               <span className="block">Every territory.</span>
@@ -166,7 +153,7 @@ export default function PulseSignIn() {
           </div>
 
           <figure className="cadence-map pointer-events-none min-w-0 select-none" aria-hidden="true">
-            <div className="cadence-map-header flex items-center justify-between gap-4">
+            <div className="cadence-map-header items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <span className="cadence-map-index cadence-mono">01</span>
                 <p className="cadence-mono cadence-map-title">The Monthly Pulse</p>
@@ -238,7 +225,7 @@ export default function PulseSignIn() {
               })}
             </svg>
 
-            <div className="cadence-map-footer flex items-center justify-between gap-4">
+            <div className="cadence-map-footer items-center justify-between gap-4">
               <div className="flex items-center gap-5">
                 <span className="inline-flex items-center gap-2">
                   <i className="cadence-legend-node" /> Territory node
@@ -257,7 +244,7 @@ export default function PulseSignIn() {
             Trouble signing in?{" "}
             <a href="mailto:help@fullsteamstaffing.com">help@fullsteamstaffing.com</a>
           </p>
-          <p className="cadence-mono cadence-footer-label inline-flex items-center gap-2">
+          <p className="cadence-mono cadence-footer-label items-center gap-2">
             <span aria-hidden="true" />
             Internal use only
           </p>

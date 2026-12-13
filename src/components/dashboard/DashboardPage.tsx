@@ -20,7 +20,7 @@ export default function DashboardPage() {
   const { theme } = useTheme();
   const { appUser } = useAuth();
   const { setPage } = useNav();
-  const { submissions, loading } = useSubmissions(appUser);
+  const { submissions, loading, error } = useSubmissions(appUser);
 
   const month = currentReportingMonth();
   const inMonth = submissions.filter((s) => s.reportingMonth === month);
@@ -46,6 +46,8 @@ export default function DashboardPage() {
     .filter((s) => s.status === "pending" || s.status === "follow_up" || isLiveUrgent(s))
     .slice(0, 6);
 
+  if (error)
+    return <p role="alert" style={{ color: theme.urgentAlertText }}>We couldn’t load updates. Refresh the page to try again.</p>;
   if (loading)
     return <p className="text-sm" style={{ color: theme.emptySub }}>Loading…</p>;
 
@@ -68,7 +70,7 @@ export default function DashboardPage() {
           value={inMonth.length}
           label="Submissions"
           context={monthLabel(month)}
-          onClick={() => setPage("submissions")}
+          onClick={() => setPage("submissions", { month })}
         />
         <StatCard
           icon={Map}
@@ -127,14 +129,14 @@ export default function DashboardPage() {
             needsAttention.map((s) => (
               <button
                 key={s.id}
-                onClick={() => setPage("submissions")}
+                onClick={() => setPage("submissions", { submission: s.id })}
                 className="w-full flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 cursor-pointer text-left"
                 style={{ background: "transparent" }}
                 onMouseEnter={(e) => (e.currentTarget.style.background = theme.rowHoverBg)}
                 onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
               >
                 <div className="min-w-0">
-                  <div className="text-sm font-medium truncate" style={{ color: theme.rowTitle }}>
+                  <div className="text-sm font-medium" style={{ color: theme.rowTitle }}>
                     {deriveTitle(s)}
                   </div>
                   <div className="text-xs" style={{ color: theme.rowRequester }}>
@@ -142,7 +144,7 @@ export default function DashboardPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  {s.urgent && <AlertTriangle size={14} style={{ color: theme.urgentAlertIconColor }} />}
+                  {isLiveUrgent(s) && <AlertTriangle size={14} style={{ color: theme.urgentAlertIconColor }} />}
                   <StatusBadge status={s.status} />
                 </div>
               </button>

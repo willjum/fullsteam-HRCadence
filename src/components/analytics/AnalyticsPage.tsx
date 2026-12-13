@@ -14,7 +14,7 @@ function Panel({ title, sub, children }: { title: string; sub?: string; children
   const { theme } = useTheme();
   return (
     <section
-      className="rounded-2xl"
+      className="min-w-0 rounded-2xl"
       style={{ background: theme.panelBg, border: `1px solid ${theme.panelBorder}`, boxShadow: theme.panelShadow }}
     >
       <div className="px-5 py-4" style={{ borderBottom: `1px solid ${theme.panelHeaderBorder}` }}>
@@ -30,7 +30,7 @@ function Panel({ title, sub, children }: { title: string; sub?: string; children
 export default function AnalyticsPage() {
   const { theme } = useTheme();
   const { appUser } = useAuth();
-  const { submissions, loading } = useSubmissions(appUser);
+  const { submissions, loading, error } = useSubmissions(appUser);
   const [month, setMonth] = useState(currentReportingMonth());
 
   // Territories in MY scope (denominator for Active X/Y + heatmap rows).
@@ -100,6 +100,8 @@ export default function AnalyticsPage() {
     color: count === 0 ? theme.emptySub : theme.rowTitle,
   });
 
+  if (error)
+    return <p role="alert" style={{ color: theme.urgentAlertText }}>We couldn’t load updates. Refresh the page to try again.</p>;
   if (loading)
     return <p className="text-sm" style={{ color: theme.emptySub }}>Loading analytics…</p>;
 
@@ -109,6 +111,7 @@ export default function AnalyticsPage() {
       <div className="flex items-center gap-3">
         <CalendarClock size={16} style={{ color: theme.filterIcon }} />
         <select
+          aria-label="Reporting month"
           value={month}
           onChange={(e) => setMonth(e.target.value)}
           className="text-sm rounded-lg px-3 py-2 cursor-pointer"
@@ -170,7 +173,7 @@ export default function AnalyticsPage() {
           {trend.length === 0 ? (
             <p className="text-sm" style={{ color: theme.emptySub }}>No data yet.</p>
           ) : (
-            <div className="flex items-end gap-4 h-44 pt-2">
+            <div className="flex items-end gap-1 sm:gap-4 h-44 pt-2">
               {trend.map((t) => (
                 <div key={t.month} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
                   <span className="text-xs font-medium" style={{ color: theme.statCardValue }}>
@@ -237,8 +240,8 @@ export default function AnalyticsPage() {
         title="Territory Issue Heatmap"
         sub={`AI-derived flags per territory — ${monthLabel(month)}`}
       >
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm" style={{ borderCollapse: "separate", borderSpacing: 0 }}>
+        <div role="region" tabIndex={0} aria-label="Territory issue heatmap" className="overflow-x-auto">
+          <table className="min-w-max w-full text-sm" style={{ borderCollapse: "separate", borderSpacing: 0 }}>
             <thead>
               <tr>
                 <th className="text-left text-xs font-medium py-2 pr-3" style={{ color: theme.tableHeaderText }}>

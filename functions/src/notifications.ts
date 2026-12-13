@@ -62,6 +62,11 @@ export const notifyOnSubmissionWrite = onDocumentWritten(
     const b = before?.exists ? before.data()! : null;
     const id = event.params.id;
 
+    // K3 import guard: historical ingestion must be silent — no created /
+    // created_urgent email per legacy record. Later GENUINE activity on an
+    // imported doc (status change, reply) notifies normally via the diffs.
+    if (!b && a.imported === true) return;
+
     const notes: any[] = Array.isArray(a.notes) ? a.notes : [];
     const newest = notes.length ? notes[notes.length - 1] : null;
     const notesGrew = b ? notes.length > (Array.isArray(b.notes) ? b.notes.length : 0) : false;

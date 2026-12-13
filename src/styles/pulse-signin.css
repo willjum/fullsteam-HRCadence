@@ -1,6 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap");
-
-
 /* Monthly Pulse sign-in (Figma Make export) — scoped to .cadence-root so it
    never bleeds into the themed app after sign-in. */
 @layer components {
@@ -8,15 +5,16 @@
     min-height: 100svh;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    --cadence-bg: #0b0d12;
-    --cadence-text: #f0f0f2;
-    --cadence-muted: #a0a6b3;
-    --cadence-quiet: #818997;
+    --cadence-bg: #171115;
+    --cadence-text: #fff9f8;
+    --cadence-muted: #c9bac0;
+    --cadence-quiet: #ac9ba3;
     --cadence-ember: #e8707b;
-    --cadence-rule: #222630;
+    --cadence-rose: #ff9da6;
+    --cadence-rule: #362b32;
     --cadence-display: "Space Grotesk", "Inter", sans-serif;
     --cadence-code: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
-    background: var(--cadence-bg);
+    background: radial-gradient(ellipse at 78% 46%, #301d263d, transparent 62%), var(--cadence-bg);
     color: var(--cadence-text);
     font-family: "Inter", sans-serif;
   }
@@ -40,16 +38,11 @@
     border-bottom: 1px solid var(--cadence-rule);
   }
 
-  .cadence-mark {
-    border: 1px solid #323743;
-    border-radius: 11px;
-    background: #151820;
-    color: #ebecef;
-  }
-
-  .cadence-wordmark {
-    font: 700 1.375rem/1 var(--cadence-display);
-    letter-spacing: -0.045em;
+  .cadence-brand {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    min-width: 0;
   }
 
   .cadence-mono {
@@ -61,10 +54,11 @@
   }
 
   .cadence-brand-caption {
-    margin-top: 5px;
-    color: var(--cadence-quiet);
-    font-size: 0.5625rem;
-    letter-spacing: 0.13em;
+    border-left: 1px solid var(--cadence-rule);
+    padding: 4px 0 4px 20px;
+    color: var(--cadence-muted);
+    font-size: 0.94rem;
+    line-height: 1.35;
   }
 
   .cadence-workspace {
@@ -87,30 +81,30 @@
 
   .cadence-eyebrow {
     margin-bottom: 22px;
-    color: #a9aebb;
+    color: var(--cadence-rose);
     letter-spacing: 0.14em;
   }
 
   .cadence-eyebrow span {
     width: 19px;
     height: 1px;
-    background: #6a7280;
+    background: var(--cadence-ember);
   }
 
   .cadence-title {
-    font: 600 clamp(2.625rem, 4.6vw, 4.5rem)/0.995 var(--cadence-display);
-    letter-spacing: -0.075em;
+    font: 600 clamp(2.625rem, 4.5vw, 4.7rem)/1.04 var(--cadence-display);
+    letter-spacing: -0.061em;
   }
 
   .cadence-title-last {
-    color: #a5aab6;
+    color: var(--cadence-rose);
   }
 
   .cadence-summary {
-    max-width: 365px;
+    max-width: 400px;
     margin-top: 23px;
     color: var(--cadence-muted);
-    font-size: 0.9375rem;
+    font-size: 1rem;
     line-height: 1.65;
   }
 
@@ -118,9 +112,9 @@
     max-width: 430px;
     margin-top: 31px;
     padding: 24px;
-    border: 1px solid #2a303b;
+    border: 1px solid #43333b;
     border-radius: 15px;
-    background: #13161d;
+    background: #231b20;
     box-shadow:
       0 16px 35px #0004,
       inset 0 1px #ffffff04;
@@ -134,7 +128,7 @@
   .cadence-card-intro {
     margin-top: 6px;
     color: var(--cadence-muted);
-    font-size: 0.8125rem;
+    font-size: 0.93rem;
     line-height: 1.45;
   }
 
@@ -144,9 +138,9 @@
     padding: 9px 37px;
     border: 1px solid transparent;
     border-radius: 8px;
-    background: #eeeff1;
-    color: #191c24;
-    font-size: 0.875rem;
+    background: var(--cadence-text);
+    color: var(--cadence-bg);
+    font-size: 1rem;
     font-weight: 600;
     line-height: 1.3;
     text-align: center;
@@ -180,9 +174,9 @@
   .cadence-policy {
     margin-top: 17px;
     padding-top: 15px;
-    border-top: 1px solid #272c35;
+    border-top: 1px solid #42333b;
     color: var(--cadence-muted);
-    font-size: 0.7175rem;
+    font-size: 0.82rem;
     line-height: 1.6;
   }
 
@@ -193,19 +187,20 @@
 
   .cadence-map {
     overflow: hidden;
-    border: 1px solid #242933;
+    border: 1px solid #3e3038;
     border-radius: 14px;
-    background: #0e1117;
+    background: #1d161a;
   }
 
   .cadence-map-header,
   .cadence-map-footer {
+    display: flex;
     min-height: 60px;
     padding-inline: clamp(16px, 1.7vw, 28px);
   }
 
   .cadence-map-header {
-    border-bottom: 1px solid #21252e;
+    border-bottom: 1px solid var(--cadence-rule);
   }
 
   .cadence-map-index {
@@ -213,7 +208,7 @@
     width: 26px;
     height: 24px;
     place-items: center;
-    border: 1px solid #2b313c;
+    border: 1px solid #4c3a43;
     border-radius: 5px;
     color: var(--cadence-quiet);
     font-size: 0.625rem;
@@ -221,7 +216,7 @@
   }
 
   .cadence-map-title {
-    color: #d2d5dc;
+    color: var(--cadence-text);
     letter-spacing: 0.115em;
   }
 
@@ -235,28 +230,28 @@
   .cadence-footer-label span {
     width: 5px;
     height: 5px;
-    border: 1px solid #7f8794;
+    border: 1px solid var(--cadence-quiet);
     border-radius: 1px;
   }
 
   .cadence-orbits {
-    stroke: #232833;
+    stroke: #392831;
     stroke-width: 0.8;
   }
 
   .cadence-crosshairs {
-    stroke: #333945;
+    stroke: #57434b;
     stroke-width: 0.85;
   }
 
   .cadence-traces {
-    stroke: #363d49;
+    stroke: #57434b;
     stroke-width: 1;
   }
 
   .cadence-junctions {
-    fill: #10131a;
-    stroke: #565f6d;
+    fill: #221b20;
+    stroke: #90707b;
     stroke-width: 0.9;
   }
 
@@ -267,30 +262,30 @@
   }
 
   .cadence-tile-base {
-    fill: #171b23;
-    stroke: #353d49;
+    fill: #2b2127;
+    stroke: #58414b;
     stroke-width: 1;
   }
 
   .cadence-tile-baseline {
-    stroke: #262c37;
+    stroke: #49363f;
     stroke-width: 0.75;
   }
 
   .cadence-tile-wave {
-    stroke: #697485;
+    stroke: #b794a0;
     stroke-linecap: round;
     stroke-linejoin: round;
     stroke-width: 1.15;
   }
 
   .cadence-tile-label {
-    fill: #a9afbc;
+    fill: var(--cadence-muted);
     font-size: 9.5px;
   }
 
   .cadence-tile-dot {
-    fill: #778293;
+    fill: #b395a2;
   }
 
   .cadence-tile-warm {
@@ -299,7 +294,7 @@
   }
 
   .cadence-tile-warm rect {
-    fill: #27191f;
+    fill: #46242c;
     stroke: #c65f6b;
     stroke-width: 1.15;
   }
@@ -326,7 +321,7 @@
 
   .cadence-map-footer {
     min-height: 54px;
-    border-top: 1px solid #21252e;
+    border-top: 1px solid var(--cadence-rule);
     color: var(--cadence-muted);
     font-size: 0.71875rem;
   }
@@ -334,9 +329,9 @@
   .cadence-legend-node {
     width: 9px;
     height: 9px;
-    border: 1px solid #687182;
+    border: 1px solid var(--cadence-quiet);
     border-radius: 2px;
-    background: #171b23;
+    background: #2b2127;
   }
 
   .cadence-legend-pulse {
@@ -371,6 +366,7 @@
   }
 
   .cadence-footer-label {
+    display: inline-flex;
     font-size: 0.625rem;
   }
 
@@ -403,12 +399,33 @@
       border: 0;
       border-radius: 0;
       background: transparent;
-      opacity: 0.24;
+      opacity: 0.16;
+      mask-image: linear-gradient(to right, transparent 5%, #000 100%);
     }
 
     .cadence-map-header,
-    .cadence-map-footer {
+    .cadence-map-footer,
+    .cadence-tile-label {
       display: none;
+    }
+  }
+
+  @media (max-width: 700px) {
+    .cadence-brand {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+      padding-block: 12px;
+    }
+
+    .cadence-brand img {
+      width: 136px;
+    }
+
+    .cadence-brand-caption {
+      padding: 0;
+      border: 0;
+      font-size: 0.78rem;
     }
   }
 
@@ -432,12 +449,12 @@
     }
 
     .cadence-title {
-      font-size: clamp(2.42rem, 11.8vw, 3.45rem);
+      font-size: clamp(2.25rem, 11.8vw, 3.45rem);
     }
 
     .cadence-summary {
       margin-top: 19px;
-      font-size: 0.875rem;
+      font-size: 1rem;
     }
 
     .cadence-card {
@@ -454,6 +471,20 @@
     }
 
     .cadence-footer-label {
+      display: none;
+    }
+  }
+
+  @media (max-width: 360px) {
+    .cadence-shell {
+      width: calc(100% - 32px);
+    }
+
+    .cadence-google {
+      padding-inline: 14px;
+    }
+
+    .cadence-button-arrow {
       display: none;
     }
   }

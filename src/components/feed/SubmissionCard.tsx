@@ -1,7 +1,7 @@
 import { useTheme } from "../../theme/ThemeContext";
 import { FLAG_LABELS } from "../../lib/constants";
 import { deriveTitle, TYPE_LABELS } from "../../lib/submissions";
-import { typeMeta } from "../../lib/status";
+import { isLiveUrgent, typeMeta } from "../../lib/status";
 import type { Submission } from "../../types/models";
 import StatusBadge from "./StatusBadge";
 import { initials } from "../../lib/users";
@@ -22,7 +22,7 @@ export default function SubmissionCard({
   return (
     <button
       onClick={onClick}
-      className="w-full text-left rounded-2xl p-5 cursor-pointer transition-colors"
+      className="k-submission w-full text-left rounded-2xl p-4 sm:p-5 cursor-pointer transition-colors"
       style={{
         background: selected ? theme.rowSelectedBg : theme.panelBg,
         border: `1px solid ${theme.panelBorder}`,
@@ -49,7 +49,7 @@ export default function SubmissionCard({
           </div>
           <div className="min-w-0">
             <div
-              className="text-sm font-medium truncate"
+              className="text-sm font-medium"
               style={{ color: selected ? theme.rowTitleSelected : theme.rowTitle }}
             >
               {deriveTitle(s)}
@@ -64,8 +64,8 @@ export default function SubmissionCard({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          {s.urgent && (
+        <div className="flex flex-wrap items-center gap-2">
+          {isLiveUrgent(s) && s.type !== "urgent_flag" && (
             <span
               className="inline-flex items-center gap-1 text-xs font-medium rounded-full px-2.5 py-1"
               style={{

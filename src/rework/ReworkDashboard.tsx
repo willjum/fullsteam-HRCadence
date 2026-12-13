@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../lib/auth";
 import { useTheme } from "../theme/ThemeContext";
 import { useNav } from "../lib/navigation";
@@ -20,6 +20,8 @@ import SubmissionDrawer from "../components/drawer/SubmissionDrawer";
 import {
   attentionFlags,
   bucketize,
+  ownSubmissions,
+  reviewable,
   territoryState,
   type TerritoryState,
 } from "./queue";
@@ -38,9 +40,13 @@ import {
 } from "lucide-react";
 import "./rework.css";
 
+/** K1 contract (Council): personal sections pass the submission type for the
+ *  three direct actions; App.tsx preselects it in FormModal. */
+export type NewUpdateHandler = (type?: Submission["type"]) => void;
+
 /** DASHBOARD-REWORK.md R2–R6: stat row, type tiles, tabbed Review Queue,
  *  Territory Board, submitter home. Behind the per-user dashboardRework flag. */
-export default function ReworkDashboard({ onNewUpdate }: { onNewUpdate?: () => void }) {
+export default function ReworkDashboard({ onNewUpdate }: { onNewUpdate?: NewUpdateHandler }) {
   const { appUser } = useAuth();
   if (!appUser) return null;
   return appUser.role === "submitter" ? (
@@ -84,7 +90,7 @@ export function QueueRow({
   return (
     <button
       onClick={onClick}
-      className="w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors duration-150 cursor-pointer"
+      className="k-queue-row w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors duration-150 cursor-pointer"
       style={{
         background: selected ? theme.statCardHoverBg : "transparent",
         border: `1px solid ${selected ? theme.statCardHoverBorder : "transparent"}`,
@@ -111,20 +117,23 @@ export function QueueRow({
         </p>
       </div>
       <div className="flex items-center gap-1.5 shrink-0">
-        {flags.map((f) => {
-          const c = flagColors(theme, f.key);
-          return (
-            <span
-              key={f.key}
-              className="rounded-full px-2 py-0.5 text-[10px] whitespace-nowrap"
-              style={{ background: c.bg, color: c.text }}
-            >
-              {f.label}
-            </span>
-          );
-        })}
+        {/* Wrap flags on narrow screens and keep the status visible. */}
+        <span className="flex flex-wrap items-center gap-1.5">
+          {flags.map((f) => {
+            const c = flagColors(theme, f.key);
+            return (
+              <span
+                key={f.key}
+                className="rounded-full px-2 py-0.5 text-[10px] whitespace-nowrap"
+                style={{ background: c.bg, color: c.text }}
+              >
+                {f.label}
+              </span>
+            );
+          })}
+        </span>
         <StatusBadge status={s.status} />
-        <span className="text-[11px] w-14 text-right shrink-0" style={{ color: theme.emptySub }}>
+        <span className="hidden sm:inline text-[11px] w-14 text-right shrink-0" style={{ color: theme.emptySub }}>
           {relTime(s.updatedAt)}
         </span>
       </div>
@@ -136,16 +145,24 @@ export function QueueRow({
 
 type QueueTab = "attention" | "fresh" | "updates";
 
-function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: () => void }) {
+function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: NewUpdateHandler }) {
   const { theme } = useTheme();
   const { appUser } = useAuth();
   const { setPage } = useNav();
   const { setDrawerOpen } = useUi();
-  const { submissions, loading } = useSubmissions(appUser);
+  const { submissions, loading, error } = useSubmissions(appUser);
 
   const [tab, setTab] = useState<QueueTab>("attention");
+  const queue = useRef<HTMLElement>(null);
+  function focusQueue() {
+    queue.current?.focus({ preventScroll: true });
+    queue.current?.scrollIntoView({ block: "start" });
+  }
   const [territoryFilter, setTerritoryFilter] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // K1 contract: a personal follow-up opens the drawer on the Timeline tab
+  // (where the composer lives); queue rows keep the Details default.
+  const [drawerTab, setDrawerTab] = useState<"details" | "timeline" | undefined>(undefined);
 
   const month = currentReportingMonth();
 
@@ -164,7 +181,7 @@ function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: () => void }) {
     [submissions, month]
   );
 
-  const buckets = useMemo(() => bucketize(submissions), [submissions]);
+  const buckets = useMemo(() => bucketize(submissions, appUser), [submissions, appUser]);
 
   const visible = (list: Submission[]) =>
     territoryFilter ? list.filter((s) => s.territory === territoryFilter) : list;
@@ -187,10 +204,20 @@ function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: () => void }) {
   }, [inMonth]);
 
   const reportedCount = scopeTerritories.filter((t) => monthlyByTerritory.has(t)).length;
-  const awaitingReview = inMonth.filter((s) => s.status === "pending").length;
-  const urgentCount = submissions.filter(isLiveUrgent).length;
-  const followUpCount = submissions.filter((s) => s.status === "follow_up").length;
+  const awaitingReview = inMonth.filter((s) => s.status === "pending" && !s.imported && reviewable(appUser, s)).length;
+  // Context pill derived from the SAME bucket the card counts (review scope) —
+  // a visibility-scoped count here would disagree with the value for
+  // dual-role users (their own urgent is not reviewable).
+  const urgentCount = buckets.attention.filter(isLiveUrgent).length;
+  const followUpCount = buckets.attention.filter((s) => s.status === "follow_up").length;
+  // Personal surface (dual-role: hr/admin who also submit, e.g. Maria Zarco).
+  const myOwn = useMemo(() => ownSubmissions(appUser, submissions), [appUser, submissions]);
+  const myFollowUps = myOwn.filter((s) => s.status === "follow_up");
+  const myMonthly = myOwn.find(s => s.type === "monthly_update" && s.reportingMonth === month
+    && s.territory === appUser?.ownTerritory);
 
+  if (error)
+    return <p role="alert" style={{ color: theme.urgentAlertText }}>We couldn’t load updates. Refresh the page to try again.</p>;
   if (loading)
     return <p className="text-sm" style={{ color: theme.emptySub }}>Loading…</p>;
 
@@ -224,11 +251,74 @@ function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: () => void }) {
         {appUser?.ownTerritory && (
           <OwnTerritoryChip
             territory={appUser.ownTerritory}
-            monthly={monthlyByTerritory.get(appUser.ownTerritory)}
+            monthly={myMonthly}
             onNewUpdate={onNewUpdate}
           />
         )}
       </div>
+
+      {/* My updates — dual-role personal surface (Council K1). Own submissions
+          never appear in the review queue (reviewable excludes them), so a
+          dual-role user handles their own work HERE: direct actions + open
+          follow-ups aimed at them. */}
+      {(appUser?.ownTerritory || myOwn.length > 0) && (
+        <section
+          className="k-personal rounded-2xl"
+          style={{ background: theme.panelBg, border: `1px solid ${theme.panelBorder}`, boxShadow: theme.panelShadow }}
+        >
+          <div
+            className="flex items-center justify-between gap-3 px-5 py-3.5 flex-wrap"
+            style={{ borderBottom: `1px solid ${theme.panelHeaderBorder}` }}
+          >
+            <h3 className="font-semibold text-sm" style={{ color: theme.panelTitle }}>
+              My updates
+              {appUser?.ownTerritory && (
+                <span className="ml-2 text-xs font-normal" style={{ color: theme.emptySub }}>
+                  {appUser.ownTerritory}
+                </span>
+              )}
+            </h3>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {myMonthly ? (
+                <DirectAction label="View monthly update" icon={<CheckCircle2 size={12} />} onClick={() => {
+                  setDrawerTab("details");
+                  setSelectedId(myMonthly.id);
+                }} />
+              ) : (
+                <DirectAction label="Monthly update" icon={<Plus size={12} />} onClick={() => onNewUpdate?.("monthly_update")} />
+              )}
+              <DirectAction label="Mid-Month Update" icon={<Send size={12} />} onClick={() => onNewUpdate?.("mid_month")} />
+              <DirectAction label="Urgent Flag" icon={<Zap size={12} />} urgent onClick={() => onNewUpdate?.("urgent_flag")} />
+              <button
+                onClick={() => setPage("submissions", { scope: "own" })}
+                className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs cursor-pointer"
+                style={{ color: theme.emptySub }}
+              >
+                View all <ArrowRight size={12} />
+              </button>
+            </div>
+          </div>
+          {myFollowUps.length > 0 && (
+            <div className="p-2.5 flex flex-col gap-0.5">
+              <p className="px-2.5 pt-1 pb-1.5 text-[10px] uppercase tracking-wide" style={{ color: theme.emptySub }}>
+                HR follow-ups — reply on the timeline
+              </p>
+              {myFollowUps.map((s) => (
+                <QueueRow
+                  key={s.id}
+                  s={s}
+                  selected={s.id === selectedId}
+                  showFlags={false}
+                  onClick={() => {
+                    setDrawerTab("timeline");
+                    setSelectedId(s.id === selectedId ? null : s.id);
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Stat row */}
       <div className="flex gap-3 flex-wrap">
@@ -239,7 +329,7 @@ function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: () => void }) {
           value={inMonth.length}
           label="Submissions this month"
           context={monthLabel(month)}
-          onClick={() => setPage("submissions")}
+          onClick={() => setPage("submissions", { month })}
         />
         <StatCard
           icon={CalendarClock}
@@ -248,7 +338,10 @@ function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: () => void }) {
           value={awaitingReview}
           label="Awaiting review"
           context="needs a first look"
-          onClick={() => setPage("submissions", { status: "pending" })}
+          // K1: destination carries the SAME scope the number was computed
+          // with (review = actionable-only, imported excluded on pending)
+          // plus the month — count equals what opens.
+          onClick={() => setPage("submissions", { scope: "review", status: "pending", month })}
         />
         <StatCard
           icon={MapIcon}
@@ -272,6 +365,7 @@ function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: () => void }) {
             // (Codex repro: "says five, opens zero" with a filter active).
             setTerritoryFilter(null);
             setTab("attention");
+            focusQueue();
           }}
         />
       </div>
@@ -283,7 +377,7 @@ function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: () => void }) {
           return (
             <button
               key={t}
-              onClick={() => setPage("submissions", { type: t })}
+              onClick={() => setPage("submissions", { type: t, month })}
               className="flex-1 min-w-44 flex items-center gap-3 rounded-2xl px-4 py-3.5 text-left transition-all duration-200 group cursor-pointer"
               style={{ background: theme.statCardBg, border: `1px solid ${theme.statCardBorder}` }}
               onMouseEnter={(e) => {
@@ -320,7 +414,8 @@ function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: () => void }) {
       {/* Review Queue + Territory Board */}
       <div className="flex flex-col lg:flex-row gap-5 items-start">
         <section
-          className="flex-1 min-w-0 w-full rounded-2xl"
+          ref={queue} tabIndex={-1} aria-label="Review queue"
+          className="k-review-queue flex-1 min-w-0 w-full rounded-2xl"
           style={{ background: theme.panelBg, border: `1px solid ${theme.panelBorder}`, boxShadow: theme.panelShadow }}
         >
           <div
@@ -340,12 +435,13 @@ function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: () => void }) {
                 </button>
               )}
             </h3>
-            <div className="flex gap-1.5">
+            <div className="k-queue-tabs flex gap-1.5 flex-wrap">
               {tabs.map((t) => {
                 const active = tab === t.id;
                 return (
                   <button
                     key={t.id}
+                    aria-pressed={active}
                     onClick={() => setTab(t.id)}
                     className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs cursor-pointer transition-colors duration-150"
                     style={{
@@ -380,7 +476,10 @@ function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: () => void }) {
                   s={s}
                   selected={s.id === selectedId}
                   showFlags={tab === "attention"}
-                  onClick={() => setSelectedId(s.id === selectedId ? null : s.id)}
+                  onClick={() => {
+                    setDrawerTab(undefined);
+                    setSelectedId(s.id === selectedId ? null : s.id);
+                  }}
                 />
               ))
             )}
@@ -392,15 +491,48 @@ function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: () => void }) {
           monthlyByTerritory={monthlyByTerritory}
           month={month}
           activeFilter={territoryFilter}
-          onFilter={(t) => setTerritoryFilter((cur) => (cur === t ? null : t))}
+          onFilter={(t) => {
+            setTerritoryFilter(cur => cur === t ? null : t);
+            focusQueue();
+          }}
           onProfile={(t) => setPage("territory", { t })}
         />
       </div>
 
       {selected && (
-        <SubmissionDrawer submission={selected} onClose={() => setSelectedId(null)} />
+        <SubmissionDrawer submission={selected} initialTab={drawerTab} onClose={() => setSelectedId(null)} />
       )}
     </div>
+  );
+}
+
+/** Compact pill button for the three direct personal actions (K1 contract:
+ *  passes the type through onNewUpdate so App.tsx preselects it). */
+function DirectAction({
+  label,
+  icon,
+  urgent,
+  onClick,
+}: {
+  label: string;
+  icon: React.ReactNode;
+  urgent?: boolean;
+  onClick: () => void;
+}) {
+  const { theme } = useTheme();
+  return (
+    <button
+      onClick={onClick}
+      className="k-direct flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs cursor-pointer transition-colors duration-150"
+      style={{
+        background: urgent ? theme.badgeRejectedBg : theme.brandAccentBg,
+        border: `1px solid ${urgent ? theme.badgeRejectedBg : theme.brandAccentBorder}`,
+        color: urgent ? theme.badgeRejectedText : theme.brandAccentText,
+      }}
+    >
+      {icon}
+      {label}
+    </button>
   );
 }
 
@@ -443,7 +575,7 @@ function TerritoryBoard({
 
   return (
     <aside
-      className="w-full lg:w-[272px] shrink-0 rounded-2xl"
+      className="k-territories w-full lg:w-[272px] shrink-0 rounded-2xl"
       style={{ background: theme.panelBg, border: `1px solid ${theme.panelBorder}`, boxShadow: theme.panelShadow }}
     >
       <div
@@ -471,38 +603,45 @@ function TerritoryBoard({
           const c = stateColors(theme, st);
           const active = activeFilter === t;
           return (
-            <button
+            // Two SIBLING buttons (filter + profile) — a nested interactive
+            // element inside a <button> is invalid HTML and breaks AT focus.
+            <div
               key={t}
-              onClick={() => onFilter(t)}
-              className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left cursor-pointer transition-colors duration-150"
+              className="flex items-center rounded-lg transition-colors duration-150"
               style={{
                 background: active ? theme.brandAccentBg : "transparent",
                 border: `1px solid ${active ? theme.brandAccentBorder : "transparent"}`,
               }}
               onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = theme.statCardBg; }}
               onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = "transparent"; }}
-              title={st === "reviewed" || st === "in_review" ? `Reported ${relTime(monthly!.createdAt)}` : STATE_META[st].label}
             >
-              <span
-                className={`w-2 h-2 rounded-full shrink-0 ${st === "awaiting" ? "cadence-breathe" : ""}`}
-                style={{ background: c.dot }}
-              />
-              <span className="flex-1 min-w-0 text-xs truncate" style={{ color: theme.panelTitle }}>
-                {t}
-              </span>
-              <span className="text-[10px] shrink-0" style={{ color: c.text }}>
-                {STATE_META[st].label}
-              </span>
-              <span
-                role="button"
+              <button
+                aria-pressed={active}
+                onClick={() => onFilter(t)}
+                className="flex-1 min-w-0 flex items-center gap-2.5 px-2.5 py-2 text-left cursor-pointer"
+                title={st === "reviewed" || st === "in_review" ? `Reported ${relTime(monthly!.createdAt)}` : STATE_META[st].label}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${st === "awaiting" ? "cadence-breathe" : ""}`}
+                  style={{ background: c.dot }}
+                />
+                <span className="flex-1 min-w-0 text-xs" style={{ color: theme.panelTitle }}>
+                  {t}
+                </span>
+                <span className="text-[10px] shrink-0" style={{ color: c.text }}>
+                  {STATE_META[st].label}
+                </span>
+              </button>
+              <button
+                aria-label={`${t} profile`}
                 title={`${t} profile`}
-                onClick={(e) => { e.stopPropagation(); onProfile(t); }}
-                className="shrink-0 opacity-50 hover:opacity-100 transition-opacity"
+                onClick={() => onProfile(t)}
+                className="shrink-0 px-2 py-2 opacity-50 hover:opacity-100 transition-opacity cursor-pointer"
                 style={{ color: theme.brandAccent }}
               >
                 <ArrowUpRight size={12} />
-              </span>
-            </button>
+              </button>
+            </div>
           );
         })}
       </div>
@@ -530,7 +669,7 @@ function OwnTerritoryChip({
 }: {
   territory: string;
   monthly: Submission | undefined;
-  onNewUpdate?: () => void;
+  onNewUpdate?: NewUpdateHandler;
 }) {
   const { theme } = useTheme();
   if (monthly) {
@@ -548,7 +687,7 @@ function OwnTerritoryChip({
   }
   return (
     <button
-      onClick={onNewUpdate}
+      onClick={() => onNewUpdate?.("monthly_update")}
       className="flex items-center gap-2 rounded-xl px-3 py-2 cursor-pointer"
       style={{ background: theme.brandAccentBg, border: `1px solid ${theme.brandAccentBorder}` }}
     >
@@ -562,18 +701,19 @@ function OwnTerritoryChip({
 
 // ─── Submitter home ──────────────────────────────────────────────────────────
 
-function SubmitterHome({ onNewUpdate }: { onNewUpdate?: () => void }) {
+function SubmitterHome({ onNewUpdate }: { onNewUpdate?: NewUpdateHandler }) {
   const { theme } = useTheme();
   const { appUser } = useAuth();
   const { setDrawerOpen } = useUi();
-  const { submissions, loading } = useSubmissions(appUser);
+  const { submissions, loading, error } = useSubmissions(appUser);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [drawerTab, setDrawerTab] = useState<"details" | "timeline" | undefined>(undefined);
 
   const month = currentReportingMonth();
   const territory = appUser?.ownTerritory;
 
   const monthly = submissions.find(
-    (s) => s.type === "monthly_update" && s.reportingMonth === month
+    (s) => s.type === "monthly_update" && s.reportingMonth === month && (!territory || s.territory === territory)
   );
   const followUps = submissions.filter((s) => s.status === "follow_up");
   const history = [...submissions].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -585,17 +725,20 @@ function SubmitterHome({ onNewUpdate }: { onNewUpdate?: () => void }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected !== null]);
 
-  const endOfMonth = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0);
-  const daysLeft = Math.max(0, Math.ceil((endOfMonth.getTime() - Date.now()) / 86_400_000));
+  const [year, monthNumber] = month.split("-").map(Number);
+  const today = Number(new Intl.DateTimeFormat("en-US", { day: "numeric", timeZone: "America/Los_Angeles" }).format(new Date()));
+  const daysLeft = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate() - today;
 
+  if (error)
+    return <p role="alert" style={{ color: theme.urgentAlertText }}>We couldn’t load updates. Refresh the page to try again.</p>;
   if (loading)
     return <p className="text-sm" style={{ color: theme.emptySub }}>Loading…</p>;
 
   return (
-    <div className="flex flex-col gap-5 max-w-3xl">
+    <div className="k-manager flex flex-col gap-5 max-w-3xl">
       {/* Hero: your month */}
       <section
-        className="rounded-2xl p-6"
+        className="k-month rounded-2xl p-6"
         style={{ background: theme.panelBg, border: `1px solid ${theme.panelBorder}`, boxShadow: theme.panelShadow }}
       >
         <p className="text-[11px] uppercase tracking-widest mb-1.5" style={{ color: theme.brandAccentText }}>
@@ -612,8 +755,7 @@ function SubmitterHome({ onNewUpdate }: { onNewUpdate?: () => void }) {
                 Monthly update submitted
               </h2>
               <p className="text-sm mt-1.5" style={{ color: theme.headerSubtitle }}>
-                Sent {relTime(monthly.createdAt)} — HR has it. You'll get an email if
-                anything needs a follow-up.
+                Sent {relTime(monthly.createdAt)}. You can check its status or reply to HR below.
               </p>
             </div>
             <StatusBadge status={monthly.status} />
@@ -629,19 +771,24 @@ function SubmitterHome({ onNewUpdate }: { onNewUpdate?: () => void }) {
               </h2>
               <p className="text-sm mt-1.5" style={{ color: theme.headerSubtitle }}>
                 {daysLeft === 0 ? "Last day of the cycle." : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left in the cycle.`}{" "}
-                Six questions — "N/A" is a fine answer when there's nothing to report.
+                Answer six questions. Enter “N/A” where there’s nothing to report.
               </p>
             </div>
             <button
-              onClick={onNewUpdate}
-              className="flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium cursor-pointer transition-all duration-150"
+              onClick={() => onNewUpdate?.("monthly_update")}
+              className="k-month-action flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium cursor-pointer transition-all duration-150"
               style={{ background: theme.ctaBg, border: `1px solid ${theme.ctaBorder}`, color: theme.ctaText }}
             >
               <Plus size={15} />
-              New Update
+              Monthly update
             </button>
           </div>
         )}
+        {/* The other two direct actions (K1 contract) — always available */}
+        <div className="flex items-center gap-1.5 mt-4 flex-wrap">
+          <DirectAction label="Mid-Month Update" icon={<Send size={12} />} onClick={() => onNewUpdate?.("mid_month")} />
+          <DirectAction label="Urgent Flag" icon={<Zap size={12} />} urgent onClick={() => onNewUpdate?.("urgent_flag")} />
+        </div>
       </section>
 
       {/* Open follow-ups aimed at them */}
@@ -663,7 +810,11 @@ function SubmitterHome({ onNewUpdate }: { onNewUpdate?: () => void }) {
                 s={s}
                 selected={s.id === selectedId}
                 showFlags={false}
-                onClick={() => setSelectedId(s.id === selectedId ? null : s.id)}
+                onClick={() => {
+                  // Follow-ups land on the Timeline tab, where the reply composer is.
+                  setDrawerTab("timeline");
+                  setSelectedId(s.id === selectedId ? null : s.id);
+                }}
               />
             ))}
           </div>
@@ -692,7 +843,10 @@ function SubmitterHome({ onNewUpdate }: { onNewUpdate?: () => void }) {
                 s={s}
                 selected={s.id === selectedId}
                 showFlags={false}
-                onClick={() => setSelectedId(s.id === selectedId ? null : s.id)}
+                onClick={() => {
+                  setDrawerTab(undefined);
+                  setSelectedId(s.id === selectedId ? null : s.id);
+                }}
               />
             ))
           )}
@@ -700,7 +854,7 @@ function SubmitterHome({ onNewUpdate }: { onNewUpdate?: () => void }) {
       </section>
 
       {selected && (
-        <SubmissionDrawer submission={selected} onClose={() => setSelectedId(null)} />
+        <SubmissionDrawer submission={selected} initialTab={drawerTab} onClose={() => setSelectedId(null)} />
       )}
     </div>
   );

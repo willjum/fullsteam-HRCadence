@@ -99,6 +99,9 @@ export const aiSummary = onDocumentCreated(
     // replace with a fresh getFirestore().doc(...).get() check, or retries
     // will double-call the API.
     if (s.aiSummary) return;
+    // K3 import guard: never re-run AI over historical records (their
+    // legacy AI summaries are imported into the aiSummary field directly).
+    if (s.imported === true) return;
 
     const formData: Record<string, string> = s.formData ?? {};
     const answers = Object.entries(FIELD_LABELS)

@@ -1,82 +1,89 @@
-import { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { useTheme } from "../../theme/ThemeContext";
 import { useAuth } from "../../lib/auth";
-import { useSubmissions } from "../../lib/submissions";
+import { useNav } from "../../lib/navigation";
+import { useSubmissions, monthLabel } from "../../lib/submissions";
 import { isLiveUrgent } from "../../lib/status";
+import { currentReportingMonth } from "../../forms/registry";
+import { reviewable } from "../../rework/queue";
+import { AlertTriangle, Clock3, MessagesSquare } from "lucide-react";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
+import "../../styles/kalends.css";
 
-/** Quarter label for the ops ribbon, Pacific-ish (month precision is fine). */
-function quarterLabel(): string {
-  const now = new Date();
-  return `Q${Math.floor(now.getMonth() / 3) + 1} ${now.getFullYear()}`;
-}
-
-function OpsRibbon({ pending, urgent }: { pending: number; urgent: number }) {
+function Activity() {
+  const { appUser } = useAuth();
+  const { setPage } = useNav();
   const { theme } = useTheme();
+  const { submissions, loading, error } = useSubmissions(appUser);
+  const month = currentReportingMonth();
+  const reviews = appUser?.role !== "submitter";
+  const queue = submissions.filter(s => reviewable(appUser, s));
+  const pending = queue.filter(s => !s.imported && s.status === "pending" && s.reportingMonth === month).length;
+  const urgent = queue.filter(isLiveUrgent).length;
+  const replies = submissions.filter(s => s.submittedBy === appUser?.email && s.status === "follow_up").length;
+  if (!reviews && (error || loading || !replies)) return null;
+
   return (
-    <div
-      className="flex items-center justify-between gap-4 px-8 h-10 shrink-0 text-xs overflow-x-auto whitespace-nowrap"
-      style={{ background: theme.headerBg, borderBottom: `1px solid ${theme.headerBorder}` }}
-    >
-      <div className="flex items-center gap-4">
-        <span className="flex items-center gap-1.5" style={{ color: theme.badgeApprovedText }}>
-          <span className="w-1.5 h-1.5 rounded-full" style={{ background: theme.badgeApprovedText }} />
-          Live
-        </span>
-        <span style={{ color: theme.headerDivider }}>|</span>
-        <span style={{ color: theme.headerSubtitle }}>
-          <span style={{ color: pending > 0 ? theme.badgePendingText : theme.headerSubtitle }}>{pending}</span>{" "}
-          awaiting review
-        </span>
-        <span style={{ color: theme.headerSubtitle }}>
-          <span style={{ color: urgent > 0 ? theme.badgeRejectedText : theme.headerSubtitle }}>{urgent}</span>{" "}
-          urgent
-        </span>
-        <span style={{ color: theme.headerSubtitle }}>
-          Last updated <span style={{ color: theme.headerTitle }}>just now</span>
-        </span>
-      </div>
-      <span className="hidden sm:block" style={{ color: theme.headerSubtitle }}>
-        Full Steam Staffing · HR Territory Ops · {quarterLabel()}
-      </span>
+    <div className="k-activity" style={{ borderBottom: "1px solid " + theme.headerBorder }}>
+      {error || loading ? (
+        <p role="status">{error ? "Update counts unavailable" : "Checking updates…"}</p>
+      ) : (
+        <>
+          {reviews && <>
+            <button onClick={() => setPage("submissions", { scope: "review", month, status: "pending" })}
+              title={"Awaiting review for " + monthLabel(month)}>
+              <Clock3 size={14} /><strong>{pending}</strong> awaiting review
+            </button>
+            <button onClick={() => setPage("submissions", { scope: "review", urgent: "1" })}
+              style={{ color: urgent ? theme.badgeRejectedText : undefined }}>
+              <AlertTriangle size={14} /><strong>{urgent}</strong> urgent
+            </button>
+          </>}
+          {replies > 0 && <button onClick={() => setPage("submissions", { scope: "own", status: "follow_up", tab: "timeline" })}
+            style={{ color: theme.brandAccentText }}>
+            <MessagesSquare size={14} /><strong>{replies}</strong> personal follow-up{replies === 1 ? "" : "s"}
+          </button>}
+        </>
+      )}
+      <span>Territory Updates · {monthLabel(month)}</span>
     </div>
   );
 }
 
-export default function AppShell({
-  children,
-  onNewUpdate,
-}: {
+export default function AppShell({ children, onNewUpdate }: {
   children: ReactNode;
   onNewUpdate: () => void;
 }) {
   const { theme } = useTheme();
-  const { appUser } = useAuth();
-  // One scoped live subscription powers the ribbon + sidebar badges. Pages run
-  // their own identical queries; the SDK shares the underlying watch streams.
-  const { submissions } = useSubmissions(appUser);
-  const pending = submissions.filter((s) => s.status === "pending").length;
-  const urgent = submissions.filter(isLiveUrgent).length;
+  const { page, params } = useNav();
+  const main = useRef<HTMLElement>(null);
+  const route = page + JSON.stringify(params);
+  const previous = useRef(route);
+  useEffect(() => {
+    if (route === previous.current) return;
+    previous.current = route;
+    if (!document.querySelector("dialog[open]")) {
+      window.scrollTo(0, 0);
+      main.current?.focus({ preventScroll: true });
+    }
+  }, [route]);
 
   return (
-    <div className="min-h-screen flex" style={{ background: theme.appBg }}>
-      {/* Ambient glows */}
-      <div
-        className="fixed -top-40 -left-40 w-[600px] h-[600px] rounded-full pointer-events-none"
-        style={{ background: theme.ambientGlow1 }}
-      />
-      <div
-        className="fixed -bottom-40 -right-40 w-[600px] h-[600px] rounded-full pointer-events-none"
-        style={{ background: theme.ambientGlow2 }}
-      />
-
-      <Sidebar onNewUpdate={onNewUpdate} pendingCount={pending} urgentCount={urgent} />
-
+    <div className="k-app" style={{
+      background: theme.appBg, color: theme.headerTitle,
+      "--k-border": theme.panelBorder, "--k-muted": theme.navInactiveText,
+      "--k-hover": theme.notifItemHoverBg, "--k-panel": theme.notifBg,
+      "--k-accent": theme.brandAccent, "--k-display": theme.displayFont,
+    } as CSSProperties}>
+      <Sidebar />
       <div className="flex-1 flex flex-col min-w-0">
         <Header onNewUpdate={onNewUpdate} />
-        <OpsRibbon pending={pending} urgent={urgent} />
-        <main className="relative flex-1 p-8">{children}</main>
+        <Activity />
+        <main ref={main} className="k-content" tabIndex={-1}>
+          {children}
+        </main>
       </div>
     </div>
   );

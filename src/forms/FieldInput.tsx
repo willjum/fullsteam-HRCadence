@@ -15,6 +15,7 @@ export default function FieldInput({
 }) {
   const { theme } = useTheme();
 
+  const attributes = { id: "update-" + field.id, "aria-invalid": Boolean(invalid), "aria-required": Boolean(field.required) };
   const base = {
     background: theme.searchBg,
     border: `1px solid ${invalid ? theme.urgentAlertBorder : theme.searchBorder}`,
@@ -25,6 +26,7 @@ export default function FieldInput({
     case "select":
       return (
         <select
+          {...attributes}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className="w-full text-sm rounded-xl px-3 py-2.5 cursor-pointer"
@@ -41,6 +43,7 @@ export default function FieldInput({
     case "textarea":
       return (
         <textarea
+          {...attributes}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           rows={4}
@@ -52,10 +55,11 @@ export default function FieldInput({
       );
     case "radio":
       return (
-        <div className="flex flex-wrap gap-2">
+        <div role="group" aria-label={field.label} className="flex flex-wrap gap-2">
           {(field.options ?? []).map((o) => (
             <button
               key={o}
+              aria-pressed={value === o}
               type="button"
               onClick={() => onChange(o)}
               className="text-sm rounded-lg px-3 py-1.5 cursor-pointer"
@@ -83,6 +87,7 @@ export default function FieldInput({
       return (
         <input
           type={field.type}
+          {...attributes}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className="w-full text-sm rounded-xl px-3 py-2.5"

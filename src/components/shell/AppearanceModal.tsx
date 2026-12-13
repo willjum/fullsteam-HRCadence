@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useDialogFocus } from "../ui/useDialogFocus";
 import { createPortal } from "react-dom";
 import { useTheme } from "../../theme/ThemeContext";
 import { THEMES, ThemeId } from "../../theme/themes";
@@ -26,6 +26,7 @@ function ThemeCard({
   const t = THEMES[id];
   return (
     <button
+      aria-pressed={selected}
       onClick={onSelect}
       className="text-left rounded-xl p-3 cursor-pointer relative"
       style={{
@@ -60,7 +61,7 @@ function ThemeCard({
             className="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
             style={{ background: t.navActiveBarColor }}
           >
-            <Check size={12} color="#fff" />
+            <Check size={12} color={t.headerTitle} />
           </div>
         )}
       </div>
@@ -71,11 +72,7 @@ function ThemeCard({
 export default function AppearanceModal({ onClose }: { onClose: () => void }) {
   const { theme, darkPref, lightPref, setTheme } = useTheme();
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const dialog = useDialogFocus(onClose);
 
   const sectionLabel = {
     color: theme.navSectionLabel,
@@ -85,11 +82,10 @@ export default function AppearanceModal({ onClose }: { onClose: () => void }) {
   // stacking context — a fixed modal rendered inside it would paint UNDER
   // the main content regardless of z-index.
   return createPortal(
-    <>
-      <div className="fixed inset-0 z-40" style={{ background: "rgba(0,0,0,0.5)" }} onClick={onClose} />
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+    <dialog className="k-dialog k-appearance" aria-label="Appearance" ref={dialog}
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
         <div
-          className="w-full max-w-lg rounded-2xl pointer-events-auto overflow-hidden"
+          className="w-full overflow-hidden"
           style={{
             background: theme.drawerBg,
             border: `1px solid ${theme.drawerBorder}`,
@@ -161,8 +157,7 @@ export default function AppearanceModal({ onClose }: { onClose: () => void }) {
             </button>
           </div>
         </div>
-      </div>
-    </>,
+    </dialog>,
     document.body
   );
 }

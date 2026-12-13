@@ -25,12 +25,15 @@ import { STATUS_LABELS } from "./constants";
  * Sorting is client-side (avoids composite indexes on where+orderBy).
  */
 export function useSubmissions(me: AppUser | null) {
+  const scope = JSON.stringify([me?.email, me?.role, me?.territories]);
+  const [loadedScope, setLoadedScope] = useState("");
   const [chunks, setChunks] = useState<Record<string, Submission[]>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!me) return;
+    setLoadedScope(scope);
     setChunks({});
     setLoading(true);
     setError(null);
@@ -59,26 +62,33 @@ export function useSubmissions(me: AppUser | null) {
       });
     }
 
-    let pending = queries.length;
+    // Repeated snapshots on one listener cannot finish the other half of HR's union.
+    const pending = new Set(queries.map(({ key }) => key));
+    let active = true;
     const unsubs = queries.map(({ key, q }) =>
       onSnapshot(
         q,
         (snap) => {
+          if (!active) return;
           const list = snap.docs.map(
             (d) => ({ ...(d.data() as Omit<Submission, "id">), id: d.id } as Submission)
           );
           setChunks((prev) => ({ ...prev, [key]: list }));
-          if (pending > 0) pending -= 1;
-          if (pending === 0) setLoading(false);
+          pending.delete(key);
+          if (pending.size === 0) setLoading(false);
         },
         (e) => {
-          setError(e.message);
+          if (!active) return;
+          setError(e.message || "Could not load updates.");
           setLoading(false);
         }
       )
     );
-    return () => unsubs.forEach((u) => u());
-  }, [me?.email, me?.role, me?.territories.join("|")]);
+    return () => {
+      active = false;
+      unsubs.forEach((u) => u());
+    };
+  }, [scope]);
 
   const submissions = useMemo(() => {
     const byId = new Map<string, Submission>();
@@ -90,6 +100,7 @@ export function useSubmissions(me: AppUser | null) {
     return visible;
   }, [chunks, me]);
 
+  if (scope !== loadedScope) return { submissions: [], loading: true, error: null };
   return { submissions, loading, error };
 }
 

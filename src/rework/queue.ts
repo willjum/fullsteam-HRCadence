@@ -1,5 +1,6 @@
-import type { Submission } from "../types/models";
+import type { AppUser, Submission } from "../types/models";
 import { humanNotes, isLiveUrgent } from "../lib/status";
+import { canAct } from "../lib/visibility";
 import { currentReportingMonth } from "../forms/registry";
 
 /**
@@ -49,7 +50,7 @@ export function attentionFlags(s: Submission): AttentionFlag[] {
   if (s.status === "follow_up") {
     flags.push({ key: "follow_up", label: "Follow-up open", score: 400 });
   }
-  if (s.status === "pending" && businessDaysSince(s.createdAt) >= 2) {
+  if (s.status === "pending" && !s.imported && businessDaysSince(s.createdAt) >= 2) {
     flags.push({ key: "overdue", label: "Overdue review", score: 500 });
   }
   // Conversation state (TAB1 spec): the newest HUMAN entry is the
@@ -81,18 +82,51 @@ export interface QueueBuckets {
   updates: Submission[];
 }
 
-export function bucketize(submissions: Submission[]): QueueBuckets {
-  const attention = submissions
+/** Review-surface predicate (Council acceptance test): the queue holds only
+ *  records the viewer can ACT on, and never their own submissions — a
+ *  reviewer cannot neutrally review their own work (canAct can be true for
+ *  it when their own territory is in their assignments). Own items surface
+ *  in My updates instead; other reviewers/admins cover their urgency. */
+export function reviewable(me: AppUser | null, s: Submission): boolean {
+  return me !== null && canAct(me, s) && s.submittedBy !== me.email;
+}
+
+/** Personal surface (K1): the viewer's OWN submissions, newest first — the
+ *  complement of `reviewable`. Dual-role users (hr/admin who also submit)
+ *  see these in "My updates", never in the review queue. */
+export function ownSubmissions(me: AppUser | null, submissions: Submission[]): Submission[] {
+  if (me === null) return [];
+  return submissions
+    .filter((s) => s.submittedBy === me.email)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** Legacy-pending triage list (D2, Will-approved): imported records that
+ *  arrived pending stay OUT of the live buckets and surface here. Imported
+ *  open follow-ups remain live work and stay in the queue. */
+export function legacyPending(me: AppUser | null, submissions: Submission[]): Submission[] {
+  return submissions
+    .filter((s) => s.imported && s.status === "pending" && (me === null || reviewable(me, s)))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export function bucketize(submissions: Submission[], me: AppUser | null = null): QueueBuckets {
+  // Partition first: review buckets are actionability-scoped per viewer.
+  const pool = me === null ? submissions : submissions.filter((s) => reviewable(me, s));
+
+  const attention = pool
     .filter((s) => attentionFlags(s).length > 0)
     .sort((a, b) => attentionScore(b) - attentionScore(a));
 
   // Fresh = still needs a FIRST look: pending, untouched by a HUMAN, not
   // already urgent. The email_sent echo lands seconds after create and must
-  // not count as a touch, or this bucket empties itself.
-  const fresh = submissions
+  // not count as a touch, or this bucket empties itself. Imported pendings
+  // are historical — they live in the Legacy pending list, not here.
+  const fresh = pool
     .filter(
       (s) =>
         s.status === "pending" &&
+        !s.imported &&
         humanNotes(s.notes).length === 0 &&
         attentionFlags(s).length === 0
     )
@@ -100,9 +134,10 @@ export function bucketize(submissions: Submission[]): QueueBuckets {
 
   // Updates = a HUMAN did something after filing, recently; ages out past 7d.
   const now = Date.now();
-  const updates = submissions
+  const updates = pool
     .filter((s) => {
       if (attentionFlags(s).length > 0) return false;
+      if (s.imported && s.status === "resolved") return false; // history, not news
       const touched = humanNotes(s.notes).length > 0 || s.status !== "pending";
       return touched && now - new Date(s.updatedAt).getTime() < UPDATES_WINDOW_MS;
     })

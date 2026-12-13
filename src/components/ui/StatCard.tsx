@@ -29,8 +29,16 @@ export default function StatCard({
   return (
     <div
       onClick={onClick}
+      tabIndex={clickable ? 0 : undefined}
+      aria-pressed={clickable ? active : undefined}
+      onKeyDown={e => {
+        if (onClick && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onClick();
+        }
+      }}
       role={clickable ? "button" : undefined}
-      className={`flex-1 min-w-44 rounded-2xl px-5 py-5 flex flex-col gap-4 transition-all duration-200 ${
+      className={`k-stat flex-1 min-w-44 rounded-2xl px-5 py-5 flex flex-col gap-4 transition-all duration-200 ${
         clickable ? "cursor-pointer" : ""
       }`}
       style={{

@@ -43,7 +43,7 @@ export default function TerritoryProfile() {
   const { appUser } = useAuth();
   const { params, setPage } = useNav();
   const { setDrawerOpen } = useUi();
-  const { submissions, loading } = useSubmissions(appUser);
+  const { submissions, loading, error } = useSubmissions(appUser);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const territory = params.t ?? "";
@@ -99,19 +99,23 @@ export default function TerritoryProfile() {
     return { m, monthly };
   });
 
-  if (!known) {
+  const outsideScope = appUser?.role === "hr" && !appUser.territories.includes(territory)
+    && appUser.ownTerritory !== territory && !mine.length;
+  if (!known || (!loading && !error && outsideScope)) {
     return (
       <div className="max-w-xl">
         <p className="text-sm" style={{ color: theme.emptySub }}>
-          That territory doesn't exist.{" "}
+          This territory is unavailable.{" "}
           <button className="cursor-pointer underline" style={{ color: theme.portalLinkColor }} onClick={() => setPage("dashboard")}>
-            Back to the dashboard
+            Back to home
           </button>
         </p>
       </div>
     );
   }
 
+  if (error)
+    return <p role="alert" style={{ color: theme.urgentAlertText }}>We couldn’t load updates. Refresh the page to try again.</p>;
   if (loading)
     return <p className="text-sm" style={{ color: theme.emptySub }}>Loading…</p>;
 

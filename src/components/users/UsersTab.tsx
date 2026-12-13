@@ -229,7 +229,7 @@ export default function UsersTab() {
       style={{ background: theme.panelBg, border: `1px solid ${theme.panelBorder}`, boxShadow: theme.panelShadow }}
     >
       <div
-        className="flex items-center justify-between px-5 py-4"
+        className="flex flex-wrap gap-2 items-center justify-between px-5 py-4"
         style={{ borderBottom: `1px solid ${theme.panelHeaderBorder}` }}
       >
         <div>
@@ -261,7 +261,7 @@ export default function UsersTab() {
                 className="flex flex-wrap items-center gap-4 py-3"
                 style={{ borderBottom: `1px solid ${theme.rowBorder}` }}
               >
-                <div className="flex items-center gap-3 w-64 min-w-56">
+                <div className="flex items-center gap-3 w-64 max-w-full min-w-0">
                   <div
                     className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-semibold shrink-0"
                     style={{
@@ -303,7 +303,7 @@ export default function UsersTab() {
                   )}
                 </div>
 
-                <div className="flex-1 min-w-64">
+                <div className="flex-1 min-w-0 basis-56">
                   <TerritoryEditor user={u} />
                 </div>
 
