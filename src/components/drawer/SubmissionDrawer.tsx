@@ -1,378 +1,309 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  AlertTriangle, ArrowUpRight, Check, CheckCircle2, ChevronDown, CircleDot,
+  Clock3, FileText, Mail, MessageCircleQuestion, MessagesSquare, RotateCcw, Send, Sparkles, X,
+} from "lucide-react";
 import { useTheme } from "../../theme/ThemeContext";
 import { useAuth } from "../../lib/auth";
 import { useNav } from "../../lib/navigation";
-import { canAct } from "../../lib/visibility";
-import { FLAG_LABELS, QUESTIONS, Status, STATUSES } from "../../lib/constants";
-import { isLiveUrgent, statusMeta, typeMeta, relTime } from "../../lib/status";
+import { FLAG_LABELS, QUESTIONS, type Status } from "../../lib/constants";
+import { isLiveUrgent, relTime } from "../../lib/status";
+import { useSummary, needsReply, replyLabel } from "../../lib/ticket";
 import { addNote, monthLabel, TYPE_LABELS, updateStatus } from "../../lib/submissions";
+import { reviewable } from "../../rework/queue";
 import type { Submission } from "../../types/models";
 import { useDialogFocus } from "../ui/useDialogFocus";
+import { useDraftGuard } from "../ui/DraftGuard";
 import StatusBadge from "../feed/StatusBadge";
-import { AlertTriangle, Send, Sparkles, X } from "lucide-react";
+import "./ticket.css";
 
 type Tab = "details" | "timeline";
+type Props = { submission: Submission; initialTab?: Tab; onClose: () => void };
 
-export default function SubmissionDrawer({
-  submission: s,
-  initialTab,
-  onClose,
-}: {
-  submission: Submission;
-  initialTab?: Tab;
-  onClose: () => void;
-}) {
+export default function SubmissionDrawer(props: Props) {
+  // Reset the entire interaction on a different record, never on a live snapshot.
+  return <Ticket key={props.submission.id} {...props} />;
+}
+
+function Ticket({ submission: s, initialTab, onClose }: Props) {
   const { theme } = useTheme();
   const { appUser } = useAuth();
   const { setPage } = useNav();
-  const personal = appUser?.email === s.submittedBy;
-  const manager = appUser?.dashboardRework && appUser.role === "submitter";
-  const openingTab = initialTab ?? (personal && s.status === "follow_up" ? "timeline" : "details");
-  const dialog = useDialogFocus(onClose);
-  const body = useRef<HTMLDivElement>(null);
-  const [tab, setTab] = useState<Tab>(openingTab);
-  const [noteDraft, setNoteDraft] = useState("");
+  const own = appUser?.email === s.submittedBy;
+  const reviewer = reviewable(appUser, s);
+  const canOpenProfile = !(appUser?.dashboardRework && appUser.role === "submitter");
+  const [tab, setTab] = useState<Tab>(initialTab ?? (own && needsReply(s) ? "timeline" : "details"));
+  const [intent, setIntent] = useState<"question" | "resolve" | null>(null);
+  const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
-
   const [error, setError] = useState("");
-  const [sent, setSent] = useState(false);
+  const [notice, setNotice] = useState("");
+  const body = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const { guard, confirmation } = useDraftGuard(Boolean(draft.trim()));
+  const dismiss = () => { if (!busy) guard(onClose); };
+  const dialog = useDialogFocus(dismiss);
+  const resolved = s.status === "resolved";
+  const asking = intent === "question";
+  const urgent = isLiveUrgent(s);
+  const message = asking ? "Ask a question" : own ? "Reply to HR" : "Add a note";
+  const canAsk = reviewer && !resolved && s.status !== "follow_up";
+  const questionStale = asking && !busy && !canAsk;
 
-  // Gotcha #3: the drawer is reused across cards — reset ALL per-item state.
+  // Mail receipts can arrive while a reviewer reads a long answer. Keep
+  // their place in Details, and only follow new messages on Timeline.
   useEffect(() => {
-    setTab(openingTab);
+    if (tab === "details" && body.current) body.current.scrollTop = 0;
+  }, [tab]);
+  useEffect(() => {
+    if (tab === "timeline" && body.current) body.current.scrollTop = body.current.scrollHeight;
+  }, [tab, s.notes.length]);
+  useEffect(() => {
+    if (asking) input.current?.focus();
+    if (intent === "resolve") dialog.current?.querySelector<HTMLButtonElement>("[data-cancel]")?.focus();
+  }, [intent, asking, dialog]);
+
+  function chooseTab(next: Tab) {
+    setTab(next);
+    setNotice("");
+    if (intent === "resolve") setIntent(null);
+  }
+
+  function startQuestion() {
+    setIntent("question");
+    setNotice("");
     setError("");
-    setSent(false);
-    setNoteDraft("");
-    setBusy(false);
-    // A live status change must not reset a draft.
-  }, [s.id, initialTab]);
+  }
 
-  useEffect(() => {
-    const area = body.current;
-    if (area) area.scrollTop = tab === "timeline" ? area.scrollHeight : 0;
-  }, [tab, s.id, s.notes.length]);
-
-  const mayAct = appUser ? canAct(appUser, s) : false;
-  // TAB1: submitters may REPLY (append notes) on their own submissions —
-  // rules enforce append-only; status actions stay reviewer-only (mayAct).
-  const mayReply = mayAct || personal;
-  const activeFlags = Object.entries(s.flags ?? {}).filter(([, v]) => v);
-
-  const timeline = [
-    {
-      author: s.submitterName,
-      avatar: "",
-      content: `Submitted ${TYPE_LABELS[s.type]} update`,
-      eventType: "created",
-      createdAt: s.createdAt,
-    },
-    ...s.notes,
-  ].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-
-  const save = async (status?: Status) => {
-    if (!appUser || busy || (!status && !noteDraft.trim())) return;
+  async function save(status?: Status) {
+    if (busy || !appUser || (status && !reviewer) || (!status && !own && !reviewer)) return;
+    const text = draft.trim();
+    const question = status === "follow_up";
+    if ((!status || question) && !text) return;
+    if (question && !canAsk) return;
     setBusy(true);
+    setNotice("");
     setError("");
-    setSent(false);
     try {
-      if (status) await updateStatus(s.id, status, appUser);
-      else {
-        await addNote(s.id, appUser, noteDraft.trim());
-        setNoteDraft("");
-        setSent(true);
+      if (status) await updateStatus(s.id, status, appUser, question ? text : undefined);
+      else await addNote(s, appUser, text);
+      if (!status || question) {
+        setDraft("");
+        setTab("timeline");
       }
+      setIntent(null);
+      setNotice(question ? "Question sent" : status ? "Status updated" : own ? "Reply sent" : "Note added");
     } catch {
-      setError(status ? "Status wasn’t saved. Please try again." : "Your message wasn’t sent. Please try again.");
+      setError(question ? "Question wasn’t sent. Please try again." : status
+        ? "Status wasn’t saved. Please try again." : "Message wasn’t sent. Please try again.");
     } finally {
       setBusy(false);
     }
-  };
+  }
 
-  const tm = typeMeta(theme, s.type);
-  const typeBadge = { background: tm.bg, color: tm.text };
+  // Keep review changes deliberate. Opening a drawer, switching tabs and
+  // reading a manager's message must never write to Firestore.
+  const reviewAction = s.status === "pending" ? "Start review" : resolved ? "Reopen" : "Resume review";
+  const locked = busy || !!draft.trim() || !!intent;
+  const quickAction = s.status === "in_review" ? "pending" : "in_review";
+  const showReply = own && !resolved && needsReply(s);
+  const label = replyLabel(s, own);
+  const styles = {
+    "--ticket-bg": theme.drawerBg, "--ticket-text": theme.drawerTitle, "--k-display": theme.displayFont,
+    "--ticket-line": theme.drawerBorder, "--k-accent": theme.brandAccent,
+    "--ticket-accent": theme.brandAccentText, "--ticket-tint": theme.brandAccentBg,
+    "--ticket-warning": theme.badgeRejectedText, "--ticket-warning-bg": theme.badgeRejectedBg,
+    "--ticket-success": theme.badgeApprovedText, "--ticket-shadow": theme.drawerShadow,
+    "--ticket-body": theme.drawerDetailValue, "--ticket-chip": theme.drawerIdBg,
+  } as CSSProperties;
 
   return (
-    <dialog ref={dialog} className="k-dialog k-drawer" aria-labelledby="submission-title"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="k-drawer-inner flex flex-col"
-        style={{
-          background: theme.drawerBg,
-          border: `1px solid ${theme.drawerBorder}`,
-          boxShadow: theme.drawerShadow,
-        }}
-      >
-        {/* ── Header ──────────────────────────────────────────────── */}
-        <div className="p-5 pb-0 shrink-0">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2 flex-wrap">
-              {/* Reference pill: period · territory */}
-              <button
-                onClick={() => { onClose(); setPage("territory", { t: s.territory }); }}
-                disabled={manager}
-                title={manager ? undefined : `Open ${s.territory}'s territory profile`}
-                className="text-[11px] font-medium tracking-wide rounded-md px-2 py-1 uppercase cursor-pointer transition-colors"
-                style={{
-                  background: theme.drawerIdBg,
-                  border: `1px solid ${theme.drawerIdBorder}`,
-                  color: theme.drawerIdColor,
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.color = theme.brandAccentText)}
-                onMouseLeave={(e) => (e.currentTarget.style.color = theme.drawerIdColor)}
-              >
-                {monthLabel(s.reportingMonth)} · {s.territory}{!manager && " ↗"}
-              </button>
-              <span
-                className="text-xs font-medium rounded-full px-2.5 py-1"
-                style={{
-                  ...typeBadge,
-                  border: `1px solid color-mix(in srgb, ${typeBadge.color} 25%, transparent)`,
-                }}
-              >
-                {TYPE_LABELS[s.type]}
-              </span>
-              {isLiveUrgent(s) && s.type !== "urgent_flag" && (
-                <span
-                  className="inline-flex items-center gap-1 text-xs font-medium rounded-full px-2 py-1"
-                  style={{
-                    background: theme.urgentAlertBg,
-                    border: `1px solid ${theme.urgentAlertBorder}`,
-                    color: theme.urgentAlertText,
-                  }}
-                >
-                  <AlertTriangle size={11} /> Urgent
-                </span>
+    <dialog ref={dialog} aria-labelledby="submission-title" className="k-dialog k-drawer ticket"
+      data-preview={appUser?.dashboardRework || undefined} style={styles}
+      onClick={e => { if (e.target === e.currentTarget) dismiss(); }}>
+      <div className="k-drawer-inner ticket-frame">
+        <header className="ticket-head">
+          <div className="ticket-topline">
+            <span className="ticket-kind" data-urgent={urgent || undefined}>
+              {urgent ? <AlertTriangle size={15} /> : <FileText size={15} />}
+              {TYPE_LABELS[s.type]}{urgent && s.type !== "urgent_flag" && " · Urgent"}
+            </span>
+            <span className="ticket-month">{monthLabel(s.reportingMonth)}</span>
+            <button className="ticket-close" aria-label="Close" autoFocus disabled={busy} onClick={dismiss}><X size={19} /></button>
+          </div>
+          <div className="ticket-heading">
+            <h2 id="submission-title">
+              {canOpenProfile ? (
+                <button title="Open territory profile" disabled={busy} onClick={() => guard(() => {
+                  onClose();
+                  setPage("territory", { t: s.territory });
+                })}>{s.territory}<ArrowUpRight size={17} aria-hidden /></button>
+              ) : s.territory}
+            </h2>
+            <div className="ticket-state" key={s.status + label}>
+              <StatusBadge status={s.status} label={label} />
+              {reviewer && !resolved && s.status !== "follow_up" && (
+                <label className="ticket-status-option">
+                  <ChevronDown size={15} aria-hidden />
+                  <select aria-label="Change review stage" value={s.status} disabled={locked}
+                    onChange={e => { if (e.target.value === quickAction) void save(quickAction); }}>
+                    <option value={s.status}>{s.status === "pending" ? "Pending" : "In Review"}</option>
+                    <option value={quickAction}>{quickAction === "pending" ? "Return to pending" : reviewAction}</option>
+                  </select>
+                </label>
               )}
             </div>
-            <button
-              aria-label="Close"
-              autoFocus
-              onClick={onClose}
-              className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
-              style={{
-                background: theme.drawerCloseBg,
-                border: `1px solid ${theme.drawerCloseBorder}`,
-                color: theme.drawerCloseColor,
-              }}
-            >
-              <X size={15} />
+          </div>
+          <p className="ticket-byline">{s.submitterName}<span aria-hidden> · </span>
+            <time dateTime={s.createdAt} title={new Date(s.createdAt).toLocaleString()}>
+              {new Date(s.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}
+            </time>
+          </p>
+          <div className="ticket-tabs" role="group" aria-label="Update views">
+            <button aria-pressed={tab === "details"} onClick={() => chooseTab("details")}>
+              <FileText size={15} /> Details
+            </button>
+            <button aria-pressed={tab === "timeline"} onClick={() => chooseTab("timeline")}>
+              <MessagesSquare size={15} /> Timeline <span>{1 + s.notes.length}</span>
             </button>
           </div>
+        </header>
 
-          <div className="mt-3 flex items-center justify-between gap-3 flex-wrap">
-            <h2 id="submission-title" className="text-lg font-semibold tracking-tight" style={{ color: theme.drawerTitle }}>
-              {s.territory}
-            </h2>
-            <StatusBadge status={s.status} />
+        <div ref={body} className="ticket-scroll k-drawer-body" tabIndex={0}
+          role="region" aria-label={tab === "details" ? "Update details" : "Timeline"}>
+          <div key={tab} className="ticket-view">
+            {tab === "details" ? <Details submission={s} /> : <Timeline submission={s} />}
           </div>
-          <div className="mt-1 text-xs" style={{ color: theme.drawerMeta }}>
-            {s.submitterName} ·{" "}
-            {new Date(s.createdAt).toLocaleString("en-US", {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-              hour: "numeric",
-              minute: "2-digit",
-            })}
-          </div>
-
-          {/* Status actions */}
-          {/* Keep authorized status controls in Details, away from a personal reply. */}
-          {mayAct && (!personal || tab === "details") && (
-            <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Change status">
-              {STATUSES.filter((st) => st !== s.status).map((st: Status) => {
-                const m = statusMeta(theme, st);
-                return (
-                  <button
-                    key={st}
-                    disabled={busy}
-                    onClick={() => save(st)}
-                    className="text-sm font-medium rounded-lg px-3 py-1.5 cursor-pointer disabled:opacity-50"
-                    style={{
-                      background: m.bg,
-                      border: `1px solid color-mix(in srgb, ${m.text} 30%, transparent)`,
-                      color: m.text,
-                    }}
-                  >
-                    {m.label}
+        </div>
+        <div className="ticket-controls" aria-busy={busy}>
+          {error && <p className="ticket-error" role="alert">{error}</p>}
+          {notice && <p className="ticket-notice" role="status"><Check size={15}/>{notice}</p>}
+          {intent === "resolve" && reviewer && !resolved ? (
+            <div className="ticket-confirm">
+              <p>Resolve this update? Kalends will close the review and send a confirmation email.</p>
+              <div className="ticket-actions">
+                <button data-cancel disabled={busy} onClick={() => setIntent(null)}>Cancel</button>
+                <button className="ticket-primary" disabled={busy} onClick={() => void save("resolved")}>
+                  <CheckCircle2 size={16} />{busy ? "Saving…" : "Confirm resolution"}
+                </button>
+              </div>
+            </div>
+          ) : (asking || tab === "timeline") && (reviewer || own) ? (
+            <form className="ticket-compose" onSubmit={e => { e.preventDefault(); void save(asking ? "follow_up" : undefined); }}>
+              <label htmlFor="ticket-message">{message}</label>
+              <p id="ticket-hint">
+                {questionStale ? "The status changed. Cancel this question and review the timeline."
+                  : asking ? "Sending moves this update to Follow-Up and includes your question in the email."
+                  : resolved ? "This note stays on the closed update. No email will be sent."
+                  : own ? "Your reply is visible to HR."
+                  : canAsk ? "Visible to the submitter. Use Ask a question to request a reply."
+                  : "Visible to the submitter. Adding a note won’t send an email."}
+              </p>
+              <div className="ticket-input">
+                <textarea id="ticket-message" ref={input} rows={2} required maxLength={asking ? 600 : 5000}
+                  value={draft} aria-label={message} aria-describedby="ticket-hint"
+                  readOnly={busy} placeholder={asking ? "What do you need to know?" : message + "…"}
+                  onChange={e => { setDraft(e.target.value); setError(""); setNotice(""); }} />
+                {!asking && <button type="submit" aria-label={own ? "Send reply" : "Send note"}
+                  disabled={!draft.trim() || busy} className="ticket-primary"><Send size={17} /></button>}
+              </div>
+              {asking ? (
+                <div className="ticket-actions">
+                  <button type="button" disabled={busy} onClick={() => { setIntent(null); setTab("timeline"); setError(""); }}>
+                    Cancel
                   </button>
-                );
-              })}
+                  <button type="submit" className="ticket-primary" disabled={busy || !draft.trim() || draft.length > 600 || questionStale}>
+                    <Send size={15}/>{busy ? "Sending…" : "Send question"}
+                  </button>
+                </div>
+              ) : canAsk && (
+                <button type="button" className="ticket-ask" disabled={busy || draft.length > 600} onClick={startQuestion}>
+                  <MessageCircleQuestion size={14}/>Ask a question
+                </button>
+              )}
+            </form>
+          ) : reviewer ? (
+            <div role="group" aria-label="Change status" className="ticket-actions">
+              {draft.trim() ? <button onClick={() => chooseTab("timeline")}>Continue draft</button> : <>
+                {canAsk && <button disabled={busy} onClick={startQuestion}><MessageCircleQuestion size={16}/>Ask a question</button>}
+                {s.status === "follow_up" && <button disabled={busy} onClick={() => void save("in_review")}>Resume review</button>}
+                {resolved
+                  ? <button className="ticket-primary" disabled={busy} onClick={() => void save("in_review")}><RotateCcw size={15}/>Reopen</button>
+                  : <button className="ticket-primary" disabled={busy} onClick={() => { setIntent("resolve"); setError(""); setNotice(""); }}>
+                      <CheckCircle2 size={16}/>Resolve
+                    </button>}
+              </>}
+            </div>
+          ) : own && !resolved && (
+            <div className="ticket-actions">
+              <button className="ticket-primary" onClick={() => { chooseTab("timeline"); requestAnimationFrame(() => input.current?.focus()); }}>
+                <MessagesSquare size={16} />{draft.trim() ? "Continue draft" : showReply ? "Reply to HR" : "Message HR"}
+              </button>
             </div>
           )}
-
-          {/* Tab bar */}
-          <div className="mt-4 flex items-end gap-5" style={{ borderBottom: `1px solid ${theme.drawerTabBorder}` }}>
-            {(
-              [
-                { id: "details", label: "Details" },
-                { id: "timeline", label: `Timeline (${timeline.length})` },
-              ] as { id: Tab; label: string }[]
-            ).map((t) => (
-              <button
-                key={t.id}
-                aria-pressed={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className="relative pb-2.5 text-sm cursor-pointer"
-                style={{ color: tab === t.id ? theme.drawerTabActive : theme.drawerTabInactive }}
-              >
-                {t.label}
-                {tab === t.id && (
-                  <span
-                    className="absolute left-0 right-0 -bottom-px h-0.5 rounded-full"
-                    style={{ background: theme.drawerTabLine }}
-                  />
-                )}
-              </button>
-            ))}
-          </div>
         </div>
-
-        {/* ── Body ────────────────────────────────────────────────── */}
-        <div ref={body} className="k-drawer-body flex-1 min-h-0 overflow-y-auto p-5 flex flex-col gap-5">
-          {tab === "details" ? (
-            <>
-              {/* AI summary + flags */}
-              <section
-                className="rounded-xl p-4"
-                style={{ background: theme.drawerDetailTableBg, border: `1px solid ${theme.drawerDetailTableBorder}` }}
-              >
-                <div className="flex items-center gap-2 mb-2">
-                  <Sparkles size={14} style={{ color: theme.drawerPillIcon }} />
-                  <h3 className="text-sm font-medium" style={{ color: theme.drawerTitle }}>
-                    AI Summary
-                  </h3>
-                </div>
-                <p className="text-sm leading-relaxed" style={{ color: theme.drawerDesc }}>
-                  {s.aiSummary ?? "Pending — generated automatically a few seconds after submission."}
-                </p>
-                {activeFlags.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {activeFlags.map(([k]) => (
-                      <span
-                        key={k}
-                        className="text-xs font-medium rounded-full px-2 py-0.5"
-                        style={{
-                          background: theme.badgePendingBg,
-                          border: `1px solid color-mix(in srgb, ${theme.badgePendingText} 25%, transparent)`,
-                          color: theme.badgePendingText,
-                        }}
-                      >
-                        {FLAG_LABELS[k] ?? k}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              {/* Key/value table of the six fields + context */}
-              <section>
-                <h3
-                  className="text-[11px] font-medium uppercase tracking-wider mb-2"
-                  style={{ color: theme.drawerSectionLabel }}
-                >
-                  Full submission
-                </h3>
-                <div
-                  className="rounded-xl overflow-hidden"
-                  style={{ border: `1px solid ${theme.drawerDetailTableBorder}` }}
-                >
-                  {QUESTIONS.filter((q) => s.formData?.[q.id] !== undefined).map((q, i, arr) => (
-                    <div
-                      key={q.id}
-                      className="p-4"
-                      style={{
-                        background: theme.drawerDetailTableBg,
-                        borderBottom: i < arr.length - 1 ? `1px solid ${theme.drawerDetailRowBorder}` : "none",
-                      }}
-                    >
-                      <div className="text-xs font-medium mb-1" style={{ color: theme.drawerDetailKey }}>
-                        {q.short}
-                      </div>
-                      <div className="text-sm whitespace-pre-wrap" style={{ color: theme.drawerDetailValue }}>
-                        {s.formData[q.id] || "—"}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            </>
-          ) : (
-            <section className="flex flex-col gap-4">
-              {timeline.map((n, i) => (
-                <div key={`${n.createdAt}-${i}`} className="flex gap-3">
-                  <div className="flex flex-col items-center">
-                    <div
-                      className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-semibold shrink-0"
-                      style={{
-                        background: theme.tlNoteAvatarBg,
-                        border: `1px solid ${theme.tlNoteAvatarBorder}`,
-                        color: theme.tlNoteAvatarColor,
-                      }}
-                    >
-                      {n.avatar ||
-                        n.author
-                          .split(/\s+/)
-                          .slice(0, 2)
-                          .map((p) => p[0]?.toUpperCase())
-                          .join("")}
-                    </div>
-                    {i < timeline.length - 1 && (
-                      <div className="w-px flex-1 mt-1" style={{ background: theme.tlLine }} />
-                    )}
-                  </div>
-                  <div className="pb-1 min-w-0">
-                    <div className="text-xs" style={{ color: theme.tlAuthor }}>
-                      <span className="font-medium">{n.author}</span>
-                      <span title={new Date(n.createdAt).toLocaleString()}> · {relTime(n.createdAt)}</span>
-                    </div>
-                    <div className="text-sm mt-0.5 whitespace-pre-wrap" style={{ color: theme.drawerDesc }}>
-                      {n.content}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </section>
-          )}
-        </div>
-
-        {error && <p role="alert" className="px-4 py-2" style={{ color: theme.urgentAlertText }}>{error}</p>}
-        {sent && <p role="status" className="px-4 py-2" style={{ color: theme.badgeApprovedText }}>Message sent</p>}
-        {/* Note composer — pinned, Timeline tab only */}
-        {mayReply && tab === "timeline" && (
-          <div
-            className="p-4 shrink-0 flex items-end gap-2"
-            style={{ borderTop: `1px solid ${theme.drawerActionBorder}` }}
-          >
-            <textarea
-              value={noteDraft}
-              onChange={(e) => { setNoteDraft(e.target.value); setSent(false); }}
-              readOnly={busy}
-              aria-label={personal ? "Reply to HR" : "Add a note"}
-              placeholder={personal ? "Reply to HR…" : "Add a note…"}
-              rows={2}
-              className="flex-1 min-w-0 text-sm rounded-xl px-3 py-2 resize-none"
-              style={{
-                background: theme.searchBg,
-                border: `1px solid ${theme.searchBorder}`,
-                color: theme.searchColor,
-              }}
-            />
-            <button
-              aria-label={personal ? "Send reply" : "Send note"}
-              disabled={busy || !noteDraft.trim()}
-              onClick={() => save()}
-              className="w-10 h-10 rounded-xl flex items-center justify-center cursor-pointer disabled:opacity-40"
-              style={{
-                background: theme.ctaBg,
-                border: `1px solid ${theme.ctaBorder}`,
-                color: theme.ctaText,
-              }}
-            >
-              <Send size={15} />
-            </button>
-          </div>
-        )}
       </div>
+      {confirmation}
     </dialog>
+  );
+}
+
+function Details({ submission: s }: { submission: Submission }) {
+  const flags = Object.keys(s.flags ?? {}).filter(key => s.flags?.[key as keyof typeof s.flags] && FLAG_LABELS[key]);
+  const answers = QUESTIONS.filter(q => s.formData?.[q.id] !== undefined);
+  const { text, unavailable } = useSummary(s);
+  return (
+    <>
+      <section className="ticket-summary">
+        <h3><Sparkles size={16} />AI summary</h3>
+        <p role={unavailable ? "status" : undefined}>{text}</p>
+        {flags.length > 0 && (
+          <ul>{flags.map(key => <li key={key}>{FLAG_LABELS[key]}</li>)}</ul>
+        )}
+      </section>
+      <section className="ticket-answers">
+        <h3>Full submission</h3>
+        <dl>{answers.map(q => (
+          <div key={q.id}>
+            <dt>{q.short}</dt>
+            <dd>{s.formData[q.id] || "—"}</dd>
+          </div>
+        ))}</dl>
+        {!answers.length && <p>No responses were included in this update.</p>}
+      </section>
+    </>
+  );
+}
+
+function Timeline({ submission: s }: { submission: Submission }) {
+  const entries = [
+    { content: "Submitted " + TYPE_LABELS[s.type] + " update", eventType: "created", author: s.submitterName, createdAt: s.createdAt },
+    ...s.notes,
+  ];
+  return (
+    <ol className="ticket-history">
+      {entries.map((note, i) => {
+        const email = note.eventType === "email_sent";
+        const change = note.eventType === "status_change";
+        const question = change && note.content.startsWith("Status → Follow-Up: ");
+        const Icon = email ? Mail : change ? CircleDot : Clock3;
+        return (
+          <li key={i + note.createdAt} data-event={note.eventType}>
+            <span className="ticket-marker" aria-hidden>
+              {note.eventType === "note" ? note.author.split(/\s+/).slice(0, 2).map(n => n[0]).join("").toUpperCase()
+                : <Icon size={15} />}
+            </span>
+            <div>
+              <div className="ticket-attribution">
+                <strong>{note.author}</strong>
+                <time dateTime={note.createdAt} title={new Date(note.createdAt).toLocaleString()}>{relTime(note.createdAt)}</time>
+              </div>
+              {question && <p className="ticket-caption">Asked for follow-up</p>}
+              <p>{question ? note.content.slice("Status → Follow-Up: ".length) : note.content}</p>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

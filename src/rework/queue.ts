@@ -61,7 +61,7 @@ export function attentionFlags(s: Submission): AttentionFlag[] {
     s.status !== "resolved" &&
     tail !== undefined &&
     tail.eventType === "note" && // a status_change by a self-submitting admin is NOT a reply
-    tail.author === s.submitterName
+    (tail.bySubmitter ?? tail.author === s.submitterName)
   ) {
     flags.push({ key: "replied", label: "Manager replied", score: 450 });
   }

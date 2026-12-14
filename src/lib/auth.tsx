@@ -38,10 +38,13 @@ const AuthContext = createContext<AuthContextValue>({
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<FirebaseUser | null>(null);
-  const [appUser, setAppUser] = useState<AppUser | null>(null);
+  // Pair the resolved profile with its identity. A new Firebase user can
+  // render one frame before the profile listener attaches.
+  const [profile, setProfile] = useState<{ email: string; value: AppUser | null } | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [docLoading, setDocLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const email = user?.email?.toLowerCase();
+  const appUser = email && profile?.email === email ? profile.value : null;
 
   useEffect(() => {
     return onAuthStateChanged(auth, async (u) => {
@@ -59,26 +62,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Live-subscribe to my users doc (role changes apply without re-login).
   useEffect(() => {
-    if (!user?.email) {
-      setAppUser(null);
+    if (!email) {
+      setProfile(null);
       return;
     }
-    setDocLoading(true);
-    const unsub = onSnapshot(
-      doc(db, "users", user.email.toLowerCase()),
+    return onSnapshot(
+      doc(db, "users", email),
       (snap) => {
         // Deactivated users are treated as not provisioned (rules deny them too).
         const ok = snap.exists() && snap.data().active !== false;
-        setAppUser(ok ? ({ ...snap.data(), email: snap.id } as AppUser) : null);
-        setDocLoading(false);
+        setProfile({ email, value: ok ? ({ ...snap.data(), email: snap.id } as AppUser) : null });
       },
       () => {
-        setAppUser(null);
-        setDocLoading(false);
+        setProfile({ email, value: null });
       }
     );
-    return unsub;
-  }, [user?.email]);
+  }, [email]);
 
   const signIn = async () => {
     setError(null);
@@ -104,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         appUser,
-        loading: authLoading || docLoading,
+        loading: authLoading || (!!email && profile?.email !== email),
         error,
         signIn,
         signOutUser,

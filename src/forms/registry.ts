@@ -87,9 +87,11 @@ export function getType(id: string): SubmissionTypeConfig {
   return TYPES.find((t) => t.id === id) ?? TYPES[0];
 }
 
-/** Reporting-month options: every month of the current year, value "YYYY-MM". */
+/** Reporting-month options: every month of the current PACIFIC year, value
+ *  "YYYY-MM". Machine-local year made the select look blank for non-Pacific
+ *  users for a few hours around New Year (P1 audit item #12). */
 export function reportingMonthOptions(): { value: string; label: string }[] {
-  const year = new Date().getFullYear();
+  const year = Number(currentReportingMonth().slice(0, 4));
   return Array.from({ length: 12 }, (_, i) => {
     const d = new Date(year, i, 1);
     return {

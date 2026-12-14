@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "./lib/auth";
 import { useTheme } from "./theme/ThemeContext";
 import { useNav } from "./lib/navigation";
 import PulseSignIn from "./components/auth/PulseSignIn";
 import KalendsLogo from "./components/brand/KalendsLogo";
+import KalendsEntry from "./components/brand/KalendsEntry";
 import UsersTab from "./components/users/UsersTab";
 import SubmissionsPage from "./components/feed/SubmissionsPage";
 import AnalyticsPage from "./components/analytics/AnalyticsPage";
@@ -68,7 +69,7 @@ function NotProvisioned() {
   );
 }
 
-function Main() {
+function Main({ deferTicket }: { deferTicket: boolean }) {
   const { page, setPage } = useNav();
   const { appUser } = useAuth();
   const [form, setForm] = useState<{ type?: Submission["type"] } | null>(null);
@@ -97,7 +98,7 @@ function Main() {
       )}
       {page === "users" && <UsersTab />}
       {page === "dashboard" && (rework ? <ReworkDashboard onNewUpdate={onNewUpdate} /> : <DashboardPage />)}
-      {page === "submissions" && <SubmissionsPage />}
+      {page === "submissions" && <SubmissionsPage deferTicket={deferTicket} />}
       {page === "analytics" && <AnalyticsPage />}
       {page === "territory" && <TerritoryProfile />}
     </AppShell>
@@ -105,9 +106,26 @@ function Main() {
 }
 
 export default function App() {
-  const { user, appUser, loading } = useAuth();
-  if (loading) return <Spinner />;
-  if (!user) return <PulseSignIn />;
-  if (!appUser) return <NotProvisioned />;
-  return <Main key={appUser.email} />;
+  const { user, appUser, loading, error } = useAuth();
+  const sawLogin = useRef(false);
+  const sawAccount = useRef(false);
+  useEffect(() => {
+    if (user) sawAccount.current = true;
+    else if (!loading) sawLogin.current = true;
+  }, [user, loading]);
+
+  if (!loading && user && !appUser) return <NotProvisioned />;
+  if (!user && !loading && sawAccount.current) return <PulseSignIn />;
+
+  // Keep the same entry mounted through session restoration. A successful
+  // interactive login starts a fresh one. Navigation and live role changes
+  // never remount the entry or interrupt a draft.
+  const interactive = !!user && sawLogin.current;
+  return (
+    <KalendsEntry key={interactive ? user.uid ?? user.email : "initial"}
+      interactive={interactive} signedIn={!!user} ready={!loading}
+      failed={!!error} preview={!!appUser?.dashboardRework}>
+      {covered => appUser ? <Main key={appUser.email} deferTicket={covered} /> : <PulseSignIn />}
+    </KalendsEntry>
+  );
 }

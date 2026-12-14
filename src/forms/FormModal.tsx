@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { collection, getDocs, query, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/auth";
 import { useTheme } from "../theme/ThemeContext";
@@ -14,6 +14,7 @@ import {
 } from "./registry";
 import type { Submission } from "../types/models";
 import { useDialogFocus } from "../components/ui/useDialogFocus";
+import { useDraftGuard } from "../components/ui/DraftGuard";
 import FieldInput from "./FieldInput";
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 
@@ -42,7 +43,8 @@ export default function FormModal({ initialType, onClose }: {
   const territoryLocked = Boolean(appUser?.ownTerritory);
 
   const [checking, setChecking] = useState(false);
-  const dismiss = () => { if (!submitting) onClose(done); };
+  const { guard, confirmation } = useDraftGuard(!done && Object.values(values).some(v => v.trim()));
+  const dismiss = () => { if (!submitting) guard(() => onClose(done)); };
   const dialog = useDialogFocus(dismiss);
   const body = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -73,10 +75,18 @@ export default function FormModal({ initialType, onClose }: {
     if (!stepValid) return;
     setError(null);
 
-    // Leaving Basics on a one-per-month type → dedupe check.
+    // Leaving Basics on a one-per-month type → early courtesy check against
+    // the AUTHORITATIVE claim doc (sees any filer, not just records this
+    // user can read — Council P1). The database still enforces it at submit
+    // regardless of what this check sees.
     if (step === 0 && config.onePerMonth && appUser) {
       setChecking(true);
       try {
+        const claim = await getDoc(doc(db, "monthlyClaims", `${territory}_${reportingMonth}`));
+        if (claim.exists()) {
+          setError(`A ${config.label} for ${territory} — ${monthLabel(reportingMonth)} is already on file. Use a Mid-Month Update to add more this month.`);
+          return;
+        }
         const snap = await getDocs(
           query(collection(db, "submissions"), where("submittedBy", "==", appUser.email))
         );
@@ -88,9 +98,13 @@ export default function FormModal({ initialType, onClose }: {
           setError(`A ${config.label} for ${territory} — ${monthLabel(reportingMonth)} was already submitted. Use a Mid-Month Update to add more this month.`);
           return;
         }
-      } catch {
-        setError("We couldn’t check for an existing update. Please try again.");
-        return;
+      } catch (e: any) {
+        // A denied claim read (out-of-scope territory) is not a failure —
+        // this check is a courtesy; the database enforces it at submit.
+        if (e?.code !== "permission-denied") {
+          setError("We couldn’t check for an existing update. Please try again.");
+          return;
+        }
       } finally {
         setChecking(false);
       }
@@ -119,7 +133,15 @@ export default function FormModal({ initialType, onClose }: {
       });
       setDone(true);
     } catch (e: any) {
-      setError(e?.message ?? "Submission failed — try again.");
+      // Distinguish a concurrent filing from an unrelated permission change.
+      if (config.onePerMonth && e?.code === "permission-denied") {
+        const receipt = await getDoc(doc(db, "monthlyClaims", `${territory}_${effectiveMonth}`)).catch(() => null);
+        setError(receipt?.exists()
+          ? `A ${config.label} for ${territory} — ${monthLabel(effectiveMonth)} is already on file. Use a Mid-Month Update to add more this month.`
+          : "We couldn’t file this report. Your answers are still here. Check your access or try again.");
+      } else {
+        setError(e?.message ?? "Submission failed — try again.");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -204,9 +226,13 @@ export default function FormModal({ initialType, onClose }: {
                         type="button"
                         aria-pressed={typeId === t.id}
                         onClick={() => {
-                          setTypeId(t.id);
-                          setError(null);
-                          setTouchedNext(false);
+                          if (typeId === t.id || checking) return;
+                          guard(() => {
+                            setTypeId(t.id);
+                            setValues({});
+                            setError(null);
+                            setTouchedNext(false);
+                          });
                         }}
                         className="text-left rounded-xl p-4 cursor-pointer"
                         style={
@@ -388,6 +414,7 @@ export default function FormModal({ initialType, onClose }: {
             )}
           </div>
         </div>
+      {confirmation}
     </dialog>
   );
 }

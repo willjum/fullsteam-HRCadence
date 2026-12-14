@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useAuth } from "../../lib/auth";
 import { useTheme } from "../../theme/ThemeContext";
 import { FLAG_LABELS, TERRITORIES } from "../../lib/constants";
-import { monthLabel, useSubmissions } from "../../lib/submissions";
+import { monthLabel, useReportedTerritories, useSubmissions } from "../../lib/submissions";
 import { currentReportingMonth } from "../../forms/registry";
 import type { Submission } from "../../types/models";
 import StatCard from "../ui/StatCard";
@@ -54,9 +54,7 @@ export default function AnalyticsPage() {
   const inMonth = submissions.filter((s) => s.reportingMonth === month);
 
   // KPIs
-  const activeTerritories = new Set(
-    inMonth.filter((s) => s.type === "monthly_update").map((s) => s.territory)
-  );
+  const { active: activeTerritories, uncertain } = useReportedTerritories(appUser, month, submissions);
   // Historical measure: AI-flagged OR manager-declared (resolved included).
   const urgentCount = inMonth.filter((s) => s.urgent || s.type === "urgent_flag").length;
   const midMonthCount = inMonth.filter((s) => s.type === "mid_month").length;
@@ -137,7 +135,7 @@ export default function AnalyticsPage() {
           icon={MapIcon}
           iconBg={theme.badgeTravelBg}
           iconColor={theme.badgeTravelText}
-          value={`${activeTerritories.size}/${scopeTerritories.length}`}
+          value={uncertain ? "—" : `${activeTerritories.size}/${scopeTerritories.length}`}
           label="Territories Active"
           context="full monthly received"
         />
@@ -161,7 +159,7 @@ export default function AnalyticsPage() {
           icon={Send}
           iconBg={theme.badgePendingBg}
           iconColor={theme.badgePendingText}
-          value={notYet.length}
+          value={uncertain ? "—" : notYet.length}
           label="Not Yet Submitted"
           context="full monthly"
         />
@@ -209,7 +207,8 @@ export default function AnalyticsPage() {
           title="Not Yet Submitted"
           sub={`full monthly update for ${monthLabel(month)}`}
         >
-          {notYet.length === 0 ? (
+          {uncertain ? <p role="status" style={{ color: theme.emptySub }}>Monthly filing status is unavailable.</p>
+            : notYet.length === 0 ? (
             <div className="flex items-center gap-2 text-sm" style={{ color: theme.emptySub }}>
               <CheckCircle2 size={16} style={{ color: theme.approveBtnColor }} />
               Every territory has submitted. 🎉

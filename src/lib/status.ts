@@ -38,6 +38,50 @@ export function humanNotes<T extends { eventType: string }>(notes: T[] | undefin
   return (notes ?? []).filter((n) => n.eventType !== "email_sent");
 }
 
+/** AI summary is overdue (Council P1: visible AI-unavailable state). True
+ *  for a live, non-imported submission with no aiSummary after a
+ *  short grace window — the function normally writes within a minute, so
+ *  past the window it has failed and HR should read the answers directly
+ *  rather than wait. Recovery/backfill is P2; this is only honesty. */
+export const AI_GRACE_MS = 30 * 60_000;
+export function aiUnavailable(s: {
+  type: string;
+  status: string;
+  createdAt: string;
+  aiSummary?: string;
+  imported?: boolean;
+}): boolean {
+  const created = Date.parse(s.createdAt);
+  return (
+    !s.aiSummary?.trim() &&
+    !s.imported &&
+    s.status !== "resolved" &&
+    (!Number.isFinite(created) || Date.now() - created >= AI_GRACE_MS)
+  );
+}
+
+/** Follow-up conversation state for the SUBMITTER's view (waiting-on-whom):
+ *  "needs_reply" = HR asked, the ball is with the manager; "waiting_on_hr" =
+ *  the manager already replied (newest human entry is their note) and should
+ *  NOT be prompted again. */
+export function followUpBall(s: {
+  status: string;
+  submitterName: string;
+  notes?: { eventType: string; author?: string; bySubmitter?: boolean }[];
+}): "needs_reply" | "waiting_on_hr" | null {
+  if (s.status !== "follow_up") return null;
+  // A general HR note does not ask a new question. Only a new status
+  // transition starts a new request. Older records lack bySubmitter.
+  const notes = s.notes ?? [];
+  for (let i = notes.length - 1; i >= 0; i--) {
+    const note = notes[i];
+    if (note.eventType === "status_change") break;
+    if (note.eventType === "note" && (note.bySubmitter ?? note.author === s.submitterName))
+      return "waiting_on_hr";
+  }
+  return "needs_reply";
+}
+
 /** ONE type → color system (feed badges, drawer, rework queue rails). */
 export function typeMeta(
   theme: ThemeTokens,

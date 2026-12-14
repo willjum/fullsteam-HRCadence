@@ -14,9 +14,30 @@ const APP_URL = defineString("APP_URL", {
   default: DEFAULT_APP_ORIGIN,
   description: "Public app origin for email links and images, without a trailing slash.",
 });
-/** TESTING: when non-empty, ALL mail is redirected to this address (subjects
+/** TESTING: when non-empty, non-pilot mail is redirected to this address (subjects
  *  get a [TEST → real-recipients] prefix). Empty = normal sending. */
 export const MAIL_OVERRIDE_TO = defineString("MAIL_OVERRIDE_TO", { default: "" });
+/** PILOT (Council P1): comma-separated territory names whose mail goes to the
+ *  REAL recipients even while MAIL_OVERRIDE_TO is set — scopes both mail
+ *  streams to a 1–2 territory pilot without a global flip. Empty = no pilot. */
+export const PILOT_TERRITORIES = defineString("PILOT_TERRITORIES", { default: "" });
+
+export function pilotTerritories(): string[] {
+  return PILOT_TERRITORIES.value()
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+}
+
+/** Scope the event before selecting recipients. A configured pilot must
+ * never send outside its list, even if the override is accidentally empty. */
+export function mailRoute(territory: string) {
+  const pilot = pilotTerritories();
+  if (pilot.includes(territory)) return { mode: "real" } as const;
+  const override = MAIL_OVERRIDE_TO.value().trim();
+  if (override) return { mode: "test", override } as const;
+  return { mode: pilot.length ? "skip" : "real" } as const;
+}
 export const SMTP_USER = defineSecret("SMTP_USER");
 export const SMTP_PASS = defineSecret("SMTP_PASS");
 
@@ -76,7 +97,12 @@ export async function sendCardEmail(
   transport: nodemailer.Transporter,
   e: CardEmail
 ): Promise<string[] | null> {
-  const override = MAIL_OVERRIDE_TO.value().trim();
+  // Pilot territories bypass the test override (scoping decided per
+  // territory BEFORE the override, per Council P1) — everything else stays
+  // redirected while MAIL_OVERRIDE_TO is set.
+  const route = mailRoute(e.territory);
+  if (route.mode === "skip") return null;
+  const override = route.mode === "test" ? route.override : "";
   const to = override ? [override] : e.to;
   const subject = override ? `[TEST → ${e.to.join(", ")}] ${e.subject}` : e.subject;
   if (override) logger.warn("MAIL_OVERRIDE_TO active — mail redirected", { override });

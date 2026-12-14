@@ -2,11 +2,12 @@ import { useMemo } from "react";
 import { useAuth } from "../../lib/auth";
 import { useTheme } from "../../theme/ThemeContext";
 import { useNav } from "../../lib/navigation";
-import { monthLabel, deriveTitle, TYPE_LABELS, useSubmissions } from "../../lib/submissions";
+import { monthLabel, deriveTitle, TYPE_LABELS, useReportedTerritories, useSubmissions } from "../../lib/submissions";
 import { currentReportingMonth } from "../../forms/registry";
 import { TERRITORIES } from "../../lib/constants";
 import StatusBadge from "../feed/StatusBadge";
 import { isLiveUrgent } from "../../lib/status";
+import { replyLabel } from "../../lib/ticket";
 import StatCard from "../ui/StatCard";
 import {
   AlertTriangle,
@@ -36,9 +37,7 @@ export default function DashboardPage() {
     return 1;
   }, [appUser]);
 
-  const activeCount = new Set(
-    inMonth.filter((s) => s.type === "monthly_update").map((s) => s.territory)
-  ).size;
+  const { active, uncertain } = useReportedTerritories(appUser, month, submissions);
   const urgentCount = submissions.filter(isLiveUrgent).length;
   const followUpCount = submissions.filter((s) => s.status === "follow_up").length;
 
@@ -76,7 +75,7 @@ export default function DashboardPage() {
           icon={Map}
           iconBg={theme.badgeTravelBg}
           iconColor={theme.badgeTravelText}
-          value={`${activeCount}/${scopeCount}`}
+          value={uncertain ? "—" : `${active.size}/${scopeCount}`}
           label="Territories Active"
           context="full monthly received"
           onClick={() => setPage("analytics")}
@@ -96,7 +95,7 @@ export default function DashboardPage() {
           iconColor={theme.badgeShippingText}
           value={followUpCount}
           label="Open Follow-Ups"
-          context="awaiting HR"
+          context="open conversations"
           onClick={() => setPage("submissions", { status: "follow_up" })}
         />
       </div>
@@ -145,7 +144,7 @@ export default function DashboardPage() {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {isLiveUrgent(s) && <AlertTriangle size={14} style={{ color: theme.urgentAlertIconColor }} />}
-                  <StatusBadge status={s.status} />
+                  <StatusBadge status={s.status} label={replyLabel(s, s.submittedBy === appUser?.email)} />
                 </div>
               </button>
             ))

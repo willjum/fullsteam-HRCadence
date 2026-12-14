@@ -1,0 +1,258 @@
+/* The email uses its own ink surface in both appearance families. */
+.k-entry {
+  --ke-black: #08070b;
+  --ke-night: #100c10;
+  --ke-wine: #572431;
+  --ke-rose: #e8707b;
+  --ke-sun: #ff9da6;
+  --ke-fire: #ffb1a5;
+  --ke-ivory: #fff9f8;
+  --ke-ease: cubic-bezier(.2,.68,.24,1);
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  /* Size from the visible panel, including changes to mobile browser chrome. */
+  container: kalends-entry / size;
+  isolation: isolate;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: var(--ke-night);
+  color: var(--ke-ivory);
+  font-family: "Inter", sans-serif;
+  user-select: none;
+  touch-action: none;
+}
+body:has(.k-entry) { overflow: hidden; }
+.ke-scene, .ke-atmosphere, .ke-grain, .ke-dust {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ke-scene {
+  background:
+    radial-gradient(ellipse 76% 96% at 50% 64%, #30151f, transparent 74%),
+    linear-gradient(166deg, #0d0b11, #130e15 44%, #0c090f);
+}
+.ke-atmosphere {
+  background:
+    radial-gradient(ellipse 29% 10% at 50% 76%, #ff8d7d86, transparent 90%),
+    radial-gradient(ellipse 53% 26% at 50% 79%, #b84050aa, transparent 88%),
+    radial-gradient(ellipse 92% 42% at 50% 84%, #732a4391, transparent 84%),
+    radial-gradient(ellipse 36% 39% at 50% 30%, #59233469, transparent);
+  transform-origin: center 76%;
+}
+.ke-orbits {
+  position: absolute;
+  top: 32%;
+  left: 50%;
+  width: max(76cqw, 88cqh);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  opacity: .85;
+  border-radius: 50%;
+  border: 1px solid rgb(242 164 169 / .11);
+  mask-image: linear-gradient(155deg, transparent 18%, #000 34%, transparent 54%, #000 75%, transparent 86%);
+}
+.ke-orbits::before, .ke-orbits::after {
+  content: "";
+  position: absolute;
+  inset: 9%;
+  border-radius: inherit;
+  border: 1px solid rgb(255 183 184 / .09);
+}
+.ke-orbits::after { inset: 9.8%; border-style: dotted; }
+.ke-dust {
+  opacity: .75;
+  background-image:
+    radial-gradient(1px 1px at 46px 32px, #ffbcbfba, transparent),
+    radial-gradient(1.5px 1.5px at 170px 191px, #ffe4d877, transparent),
+    radial-gradient(1.1px 1.1px at 30px 78px, #ffd9d98c, transparent),
+    radial-gradient(2.2px 2.2px at 340px 77px, #ffad9d91, transparent);
+  background-size: 137px 173px, 283px 231px, 221px 119px, 533px 369px;
+  mask-image: radial-gradient(ellipse at center, transparent 13%, #000 72%);
+}
+.ke-grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='158' height='158'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.84' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.65'/%3E%3C/svg%3E");
+  opacity: .078;
+}
+.ke-landscape {
+  position: absolute;
+  inset: auto 0 0;
+  height: 33%;
+  transform-origin: 50% 26%;
+}
+.ke-horizon { display: block; width: 100%; height: 100%; overflow: visible; }
+.ke-blur { filter: blur(14px); }
+.ke-glow { filter: blur(4px); }
+.ke-light {
+  position: absolute;
+  left: 50%;
+  top: 25.45%;
+  width: min(67%, 920px);
+  height: 13cqh;
+  transform: translate(-50%, -50%);
+  background:
+    radial-gradient(ellipse 8% 6% at center, #fff3d6, #ffc7a9a8 27%, transparent 92%),
+    radial-gradient(ellipse 50% 1.4% at center, #ffddc7e6, #ff97898c 35%, transparent 100%),
+    radial-gradient(ellipse 24% 50% at center, #fc7a6254, transparent);
+}
+.ke-lockup {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  width: min(clamp(268px, 34cqw, 540px), 70cqw, 56cqh);
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+.ke-emblem {
+  position: relative;
+  width: 32%;
+  margin: 0 auto 7%;
+  color: var(--ke-rose);
+}
+.ke-emblem::before {
+  content: "";
+  position: absolute;
+  inset: -60%;
+  background: radial-gradient(ellipse at 50% 42%, #ff746557, #ff617212 32%, transparent 65%);
+  opacity: .55;
+}
+.ke-mark, .ke-letters { position: relative; display: block; width: 100%; }
+.ke-mark { overflow: visible; }
+.ke-mark path, .ke-sun { transform-origin: center; transform-box: fill-box; }
+.ke-sun { fill: var(--ke-sun); }
+.ke-name { width: 100%; }
+.ke-letters { overflow: hidden; }
+.ke-caption {
+  padding-top: 6.5%;
+  padding-left: .31em;
+  font-size: clamp(9px, min(1cqw, 1.55cqh), 13px);
+  letter-spacing: .31em;
+  text-transform: uppercase;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  color: #f3d4d5;
+}
+.ke-wait {
+  position: absolute;
+  inset: auto 0 max(6%, env(safe-area-inset-bottom));
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: .02em;
+  color: #ead3d4;
+  animation: ke-wait .3s 2.35s both;
+}
+@keyframes ke-wait { from { opacity: 0; } to { opacity: 1; } }
+
+@supports not (width: 1cqw) {
+  .ke-lockup { width: min(70vw, 50vh, 480px); }
+  .ke-caption { font-size: min(2.4vw, 2vh, 12px); letter-spacing: .2em; }
+}
+
+/* On a narrow screen, use a taller lockup and a shallower arc. */
+@container kalends-entry (max-aspect-ratio: 4/5) {
+  .ke-lockup { width: min(70cqw, 49cqh, 390px); top: 45%; }
+  .ke-emblem { width: 40%; margin-bottom: 10%; }
+  .ke-caption { padding-top: 9%; letter-spacing: .21em; font-size: clamp(9px, 2.45cqw, 12px); }
+  .ke-landscape { left: -28%; right: -28%; height: 36%; }
+  .ke-orbits { width: max(135cqw, 78cqh); top: 34%; }
+  .ke-atmosphere { background-size: 150% 96%; background-position: center top; background-repeat: no-repeat; }
+  .ke-light { height: 10cqh; }
+}
+@container kalends-entry (max-height: 450px) {
+  .ke-lockup { top: 42%; width: min(50cqw, 58cqh); }
+  .ke-caption { font-size: clamp(7px, 2.2cqh, 10px); letter-spacing: .16em; }
+  .ke-emblem { width: 29%; }
+  .ke-wait { bottom: 4%; }
+}
+
+/* The email lasts 2.75s. Preserve its relative beats on the two shorter
+   clocks. Only composited transforms, wipes and opacity move. */
+@media (prefers-reduced-motion: no-preference) {
+  .k-entry[data-start] .ke-name { transform: translate(41.2%,-72%); }
+  .k-entry[data-start] .ke-letters { clip-path: inset(0 82% 0 0); }
+  .k-entry[data-start] :is(.ke-emblem,.ke-caption,.ke-light,.ke-orbits) { opacity: 0; }
+  .k-entry[data-start] .ke-atmosphere { opacity: .25; transform: scaleX(1.1); }
+  .k-entry[data-start] .ke-landscape { transform: translateY(9%) scaleX(1.28); opacity: .36; }
+  .k-entry[data-start] .ke-dust { transform: translateY(2%); }
+  .k-entry[data-play] .ke-name { animation: ke-name var(--film) both; }
+  .k-entry[data-play] .ke-letters { animation: ke-write var(--film) both; }
+  .k-entry[data-play] .ke-mark path {
+    animation: ke-tile calc(var(--film) * .085) var(--ke-ease)
+      calc(var(--film) * (.275 + var(--i) * .036)) both;
+  }
+  .k-entry[data-play] .ke-sun { animation: ke-rise calc(var(--film) * .148) var(--ke-ease) calc(var(--film) * .69) both; }
+  .k-entry[data-play] .ke-emblem { animation: ke-heart var(--film) both; }
+  .k-entry[data-play] .ke-emblem::before { animation: ke-aureole var(--film) both; }
+  .k-entry[data-play] .ke-caption { animation: ke-caption calc(var(--film) * .31) var(--ke-ease) calc(var(--film) * .53) both; }
+  .k-entry[data-play] .ke-atmosphere { animation: ke-dawn var(--film) both; }
+  .k-entry[data-play] .ke-orbits { animation: ke-orbits var(--film) var(--ke-ease) both; }
+  .k-entry[data-play] .ke-dust { animation: ke-dust var(--film) linear both; }
+  .k-entry[data-play] .ke-landscape { animation: ke-horizon var(--film) var(--ke-ease) both; }
+  .k-entry[data-play] .ke-light { animation: ke-flare var(--film) both; }
+  .k-entry[data-leaving] { animation: ke-dissolve var(--dissolve) ease-in-out both; }
+  .k-entry[data-leaving] .ke-lockup { animation: ke-lift var(--dissolve) ease-in both; }
+}
+@keyframes ke-name {
+  0%, 3% { transform: translate(41.2%,-72%); }
+  29% { transform: translate(0,-72%); animation-timing-function: var(--ke-ease); }
+  66%, 100% { transform: translate(0,0); }
+}
+@keyframes ke-write {
+  0%, 3% { clip-path: inset(0 82% 0 0); }
+  29%, 100% { clip-path: inset(0 0 0 0); }
+}
+@keyframes ke-tile {
+  from { opacity: 0; transform: translateY(-5px) scale(.42); fill: var(--ke-fire); }
+  68% { opacity: 1; transform: translateY(.45px) scale(1.035); fill: var(--ke-sun); }
+  to { opacity: 1; transform: none; fill: var(--ke-rose); }
+}
+@keyframes ke-rise {
+  from { opacity: 0; transform: translateY(11px) scale(.28); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ke-heart {
+  0%, 80% { transform: scale(1); }
+  87% { transform: scale(1.058); }
+  100% { transform: scale(1); }
+}
+@keyframes ke-aureole {
+  0%, 65% { opacity: 0; }
+  83% { opacity: 1; }
+  100% { opacity: .55; }
+}
+@keyframes ke-caption {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ke-dawn {
+  0% { opacity: .25; transform: scaleX(1.1); }
+  64% { opacity: .8; }
+  81% { opacity: 1; transform: scale(1,1.14); }
+  100% { opacity: .92; transform: scale(1); }
+}
+@keyframes ke-orbits {
+  from { opacity: 0; transform: translate(-50%,-50%) rotate(-18deg) scale(1.15); }
+  to { opacity: .85; transform: translate(-50%,-50%); }
+}
+@keyframes ke-horizon {
+  from { transform: translateY(9%) scaleX(1.28); opacity: .36; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes ke-dust { from { transform: translateY(2%); } to { transform: none; } }
+@keyframes ke-flare {
+  0%, 25% { opacity: 0; transform: translate(-50%,-50%) scaleX(.06); }
+  67% { opacity: .55; }
+  80% { opacity: 1; transform: translate(-50%,-50%) scaleX(1.24); }
+  100% { opacity: .8; transform: translate(-50%,-50%); }
+}
+@keyframes ke-lift { to { transform: translate(-50%, -52%) scale(1.045); } }
+@keyframes ke-dissolve { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ke-wait { animation: none; }
+  .ke-orbits, .ke-dust { display: none; }
+}
+@media (forced-colors: active) {
+  .ke-scene { forced-color-adjust: none; }
+}

@@ -5,6 +5,7 @@ import { getFirestore } from "firebase-admin/firestore";
 // defined ONCE per codebase — all definitions live in mail.ts).
 import {
   publicAppOrigin,
+  pilotTerritories,
   MAIL_FROM,
   MAIL_OVERRIDE_TO,
   SMTP_PASS,
@@ -48,12 +49,15 @@ export const monthlyReminder = onSchedule(
 
     // Managers (anyone with an ownTerritory) + admins
     const usersSnap = await db.collection("users").get();
+    // Bound both individual reminders and the summary (including its totals)
+    // to the same pilot. Keep the summary in the test inbox during override.
+    const pilot = pilotTerritories();
     const managers: { email: string; name: string; territory: string }[] = [];
     const admins: string[] = [];
     usersSnap.forEach((d) => {
       const u = d.data();
-      if (u.active === false) return;
-      if (u.ownTerritory) {
+      if (u.active !== true) return;
+      if (u.ownTerritory && (!pilot.length || pilot.includes(u.ownTerritory))) {
         managers.push({ email: d.id, name: u.displayName, territory: u.ownTerritory });
       }
       if (u.role === "admin") admins.push(d.id);
@@ -61,19 +65,23 @@ export const monthlyReminder = onSchedule(
 
     const outstanding = managers.filter((m) => !submitted.has(m.territory));
 
+    if (pilot.length && !managers.length) {
+      logger.warn("No active managers matched the pilot. Skipping reminders and roll-up.");
+      return;
+    }
     const transport = makeTransport();
 
     const override = MAIL_OVERRIDE_TO.value().trim();
-    if (override) logger.warn("MAIL_OVERRIDE_TO active — all mail redirected", { override });
+    if (override) logger.warn("MAIL_OVERRIDE_TO active — non-pilot mail redirected", { override });
 
-    // Individual reminders
+    const mOverride = pilot.length ? "" : override;
     let sent = 0;
     for (const m of outstanding) {
       try {
         await transport.sendMail({
           from: MAIL_FROM.value(),
-          to: override || m.email,
-          subject: `${override ? `[TEST → ${m.email}] ` : ""}Reminder: ${label} Territory Update`,
+          to: mOverride || m.email,
+          subject: `${mOverride ? `[TEST → ${m.email}] ` : ""}Reminder: ${label} Territory Update`,
           text:
             `Hi ${(m.name ?? "there").split(" ")[0]},\n\n` +
             `Your Full Monthly Update for ${label} (${m.territory}) hasn't been submitted yet. ` +
@@ -96,12 +104,14 @@ export const monthlyReminder = onSchedule(
         await transport.sendMail({
           from: MAIL_FROM.value(),
           to: override ? [override] : admins,
-          subject: `${override ? "[TEST] " : ""}${label} Territory Updates — ${outstanding.length} outstanding`,
+          subject: `${override ? "[TEST] " : ""}${pilot.length ? "[PILOT] " : ""}${label} Territory Updates — ${outstanding.length} outstanding`,
           text:
             `${label} Full Monthly Updates as of today:\n\n` +
             `Submitted: ${managers.length - outstanding.length}/${managers.length}\n\n` +
             `Not yet submitted:\n${list}\n\n` +
-            `${outstanding.length ? `Reminders were emailed to ${sent} manager(s).\n\n` : ""}` +
+            (outstanding.length ? (mOverride
+              ? `${sent} test reminder(s) went to the test inbox. Managers were not emailed.\n\n`
+              : `Reminders were emailed to ${sent} manager(s).\n\n`) : "") +
             `${publicAppOrigin()}/#/analytics`,
         });
       } catch (e: any) {
@@ -111,7 +121,7 @@ export const monthlyReminder = onSchedule(
 
     logger.info("monthlyReminder done", {
       month,
-      submitted: submitted.size,
+      submitted: managers.length - outstanding.length,
       outstanding: outstanding.length,
       remindersSent: sent,
     });

@@ -7,6 +7,7 @@ import { useSubmissions, monthLabel } from "../../lib/submissions";
 import { isLiveUrgent } from "../../lib/status";
 import { currentReportingMonth } from "../../forms/registry";
 import { reviewable } from "../../rework/queue";
+import { needsReply } from "../../lib/ticket";
 import { AlertTriangle, Clock3, MessagesSquare } from "lucide-react";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
@@ -22,7 +23,7 @@ function Activity() {
   const queue = submissions.filter(s => reviewable(appUser, s));
   const pending = queue.filter(s => !s.imported && s.status === "pending" && s.reportingMonth === month).length;
   const urgent = queue.filter(isLiveUrgent).length;
-  const replies = submissions.filter(s => s.submittedBy === appUser?.email && s.status === "follow_up").length;
+  const replies = submissions.filter(s => s.submittedBy === appUser?.email && needsReply(s)).length;
   if (!reviews && (error || loading || !replies)) return null;
 
   return (
@@ -41,7 +42,7 @@ function Activity() {
               <AlertTriangle size={14} /><strong>{urgent}</strong> urgent
             </button>
           </>}
-          {replies > 0 && <button onClick={() => setPage("submissions", { scope: "own", status: "follow_up", tab: "timeline" })}
+          {replies > 0 && <button onClick={() => setPage("submissions", { scope: "own", status: "follow_up", tab: "timeline", reply: "needed" })}
             style={{ color: theme.brandAccentText }}>
             <MessagesSquare size={14} /><strong>{replies}</strong> personal follow-up{replies === 1 ? "" : "s"}
           </button>}

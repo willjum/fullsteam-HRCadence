@@ -7,11 +7,13 @@ import {
   deriveTitle,
   monthLabel,
   TYPE_LABELS,
+  useMonthlyClaim,
   useSubmissions,
 } from "../lib/submissions";
 import { currentReportingMonth } from "../forms/registry";
 import { TERRITORIES } from "../lib/constants";
 import { statusMeta, relTime, isLiveUrgent } from "../lib/status";
+import { needsReply, replyLabel, useSummary } from "../lib/ticket";
 import type { Submission } from "../types/models";
 import type { ThemeTokens } from "../theme/themes";
 import StatusBadge from "../components/feed/StatusBadge";
@@ -86,7 +88,11 @@ export function QueueRow({
   onClick: () => void;
 }) {
   const { theme } = useTheme();
-  const flags = showFlags ? attentionFlags(s) : [];
+  const { appUser } = useAuth();
+  const label = replyLabel(s, appUser?.email === s.submittedBy);
+  const summary = useSummary(s);
+  const flags = showFlags ? attentionFlags(s).filter(f =>
+    !label || (f.key !== "follow_up" && f.key !== "replied")) : [];
   return (
     <button
       onClick={onClick}
@@ -131,8 +137,20 @@ export function QueueRow({
               </span>
             );
           })}
+          {/* Honest AI state (Council P1): summary overdue → say so, don't
+              let HR wait on a line that will never appear. Not an attention
+              flag — it doesn't score or bucket. */}
+          {showFlags && summary.unavailable && (
+            <span
+              className="rounded-full px-2 py-0.5 text-[10px] whitespace-nowrap"
+              style={{ background: theme.navBadgeBg, color: theme.navBadgeText }}
+              title="The AI summary didn't arrive — read the answers directly."
+            >
+              AI summary unavailable
+            </span>
+          )}
         </span>
-        <StatusBadge status={s.status} />
+        <StatusBadge status={s.status} label={label} />
         <span className="hidden sm:inline text-[11px] w-14 text-right shrink-0" style={{ color: theme.emptySub }}>
           {relTime(s.updatedAt)}
         </span>
@@ -169,9 +187,9 @@ function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: NewUpdateHandler }) {
   const scopeTerritories = useMemo<string[]>(() => {
     if (!appUser) return [];
     if (appUser.role === "hr") {
-      const set = new Set(appUser.territories);
-      if (appUser.ownTerritory) set.add(appUser.ownTerritory);
-      return TERRITORIES.filter((t) => set.has(t));
+      // The board filters the review queue. A manager's personal territory
+      // belongs in My updates unless also explicitly assigned for review.
+      return TERRITORIES.filter(t => appUser.territories.includes(t));
     }
     return [...TERRITORIES];
   }, [appUser]);
@@ -212,9 +230,12 @@ function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: NewUpdateHandler }) {
   const followUpCount = buckets.attention.filter((s) => s.status === "follow_up").length;
   // Personal surface (dual-role: hr/admin who also submit, e.g. Maria Zarco).
   const myOwn = useMemo(() => ownSubmissions(appUser, submissions), [appUser, submissions]);
-  const myFollowUps = myOwn.filter((s) => s.status === "follow_up");
+  const myFollowUps = myOwn.filter(needsReply);
   const myMonthly = myOwn.find(s => s.type === "monthly_update" && s.reportingMonth === month
     && s.territory === appUser?.ownTerritory);
+  // Claim = authoritative "report on file" for the territory, even when
+  // someone ELSE filed it (invisible to this viewer's scoped submissions).
+  const myClaim = useMonthlyClaim(appUser?.ownTerritory, month);
 
   if (error)
     return <p role="alert" style={{ color: theme.urgentAlertText }}>We couldn’t load updates. Refresh the page to try again.</p>;
@@ -252,10 +273,15 @@ function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: NewUpdateHandler }) {
           <OwnTerritoryChip
             territory={appUser.ownTerritory}
             monthly={myMonthly}
+            receipt={myClaim}
             onNewUpdate={onNewUpdate}
           />
         )}
       </div>
+
+      <button className="k-jump" onClick={focusQueue} style={{ color: theme.brandAccentText }}>
+        Jump to review queue <ArrowRight size={15} aria-hidden />
+      </button>
 
       {/* My updates — dual-role personal surface (Council K1). Own submissions
           never appear in the review queue (reviewable excludes them), so a
@@ -284,6 +310,19 @@ function ReviewDashboard({ onNewUpdate }: { onNewUpdate?: NewUpdateHandler }) {
                   setDrawerTab("details");
                   setSelectedId(myMonthly.id);
                 }} />
+              ) : myClaim === "checking" || myClaim === "unknown" ? (
+                <span className="text-xs" role="status" style={{ color: theme.headerSubtitle }}>
+                  {myClaim === "checking" ? "Checking monthly status…" : "Monthly status unavailable"}
+                </span>
+              ) : myClaim === "filed" ? (
+                // Someone else filed for this territory — the month is
+                // covered; a create would be rejected by the claim anyway.
+                <span
+                  className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs"
+                  style={{ background: theme.badgeApprovedBg, color: theme.badgeApprovedText }}
+                >
+                  <CheckCircle2 size={12} /> Territory report on file
+                </span>
               ) : (
                 <DirectAction label="Monthly update" icon={<Plus size={12} />} onClick={() => onNewUpdate?.("monthly_update")} />
               )}
@@ -665,14 +704,17 @@ function TerritoryBoard({
 function OwnTerritoryChip({
   territory,
   monthly,
+  receipt,
   onNewUpdate,
 }: {
   territory: string;
   monthly: Submission | undefined;
+  receipt: ReturnType<typeof useMonthlyClaim>;
   onNewUpdate?: NewUpdateHandler;
 }) {
   const { theme } = useTheme();
-  if (monthly) {
+  if (!monthly && (receipt === "checking" || receipt === "unknown")) return null;
+  if (monthly || receipt === "filed") {
     return (
       <div
         className="flex items-center gap-2 rounded-xl px-3 py-2"
@@ -680,7 +722,7 @@ function OwnTerritoryChip({
       >
         <CheckCircle2 size={14} style={{ color: theme.badgeApprovedText }} />
         <span className="text-xs" style={{ color: theme.badgeApprovedText }}>
-          {territory} — submitted
+          {monthly ? `${territory} — submitted` : `${territory} — report on file`}
         </span>
       </div>
     );
@@ -715,7 +757,12 @@ function SubmitterHome({ onNewUpdate }: { onNewUpdate?: NewUpdateHandler }) {
   const monthly = submissions.find(
     (s) => s.type === "monthly_update" && s.reportingMonth === month && (!territory || s.territory === territory)
   );
-  const followUps = submissions.filter((s) => s.status === "follow_up");
+  // Claim: HR may have filed this territory's monthly on the manager's
+  // behalf — invisible in their own-scoped submissions, but the month is
+  // covered and the hero must not nag (Council P1 receipt correctness).
+  const claim = useMonthlyClaim(territory, month);
+  const filedByOther = !monthly && claim === "filed";
+  const followUps = submissions.filter(needsReply);
   const history = [...submissions].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
   const selected = submissions.find((s) => s.id === selectedId) ?? null;
@@ -758,7 +805,23 @@ function SubmitterHome({ onNewUpdate }: { onNewUpdate?: NewUpdateHandler }) {
                 Sent {relTime(monthly.createdAt)}. You can check its status or reply to HR below.
               </p>
             </div>
-            <StatusBadge status={monthly.status} />
+            <StatusBadge status={monthly.status} label={replyLabel(monthly, true)} />
+          </div>
+        ) : filedByOther ? (
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            <div>
+              <h2
+                className="text-xl font-semibold tracking-tight flex items-center gap-2"
+                style={{ color: theme.headerTitle, fontFamily: theme.displayFont }}
+              >
+                <CheckCircle2 size={20} style={{ color: theme.badgeApprovedText }} />
+                {monthLabel(month)} report on file
+              </h2>
+              <p className="text-sm mt-1.5" style={{ color: theme.headerSubtitle }}>
+                This month’s report for {territory} has already been filed.
+                You can still send a Mid-Month Update or an Urgent Flag.
+              </p>
+            </div>
           </div>
         ) : (
           <div className="flex items-end justify-between gap-4 flex-wrap">
@@ -767,10 +830,13 @@ function SubmitterHome({ onNewUpdate }: { onNewUpdate?: NewUpdateHandler }) {
                 className="text-xl font-semibold tracking-tight"
                 style={{ color: theme.headerTitle, fontFamily: theme.displayFont }}
               >
-                Your {monthLabel(month)} update is due
+                {claim === "checking" ? "Checking monthly status…"
+                  : claim === "unknown" ? "Monthly status unavailable"
+                  : `Your ${monthLabel(month)} update is due`}
               </h2>
               <p className="text-sm mt-1.5" style={{ color: theme.headerSubtitle }}>
-                {daysLeft === 0 ? "Last day of the cycle." : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left in the cycle.`}{" "}
+                {claim === "unknown" ? "We couldn’t verify this month’s report. "
+                  : daysLeft === 0 ? "Last day of the cycle." : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left in the cycle.`}{" "}
                 Answer six questions. Enter “N/A” where there’s nothing to report.
               </p>
             </div>

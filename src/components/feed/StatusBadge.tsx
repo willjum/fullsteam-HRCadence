@@ -4,7 +4,7 @@ import { statusMeta } from "../../lib/status";
 
 /** ONE badge for the ONE status system (src/lib/status.ts) — used on the
  *  feed, drawer, dashboard, and analytics so colors match everywhere. */
-export default function StatusBadge({ status }: { status: Status }) {
+export default function StatusBadge({ status, label }: { status: Status; label?: string }) {
   const { theme } = useTheme();
   const m = statusMeta(theme, status);
   return (
@@ -17,7 +17,7 @@ export default function StatusBadge({ status }: { status: Status }) {
       }}
     >
       <span className="w-1.5 h-1.5 rounded-full" style={{ background: m.text }} />
-      {m.label}
+      {label || m.label}
     </span>
   );
 }

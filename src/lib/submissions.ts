@@ -8,6 +8,7 @@ import {
   query,
   updateDoc,
   where,
+  writeBatch,
   Query,
 } from "firebase/firestore";
 import { db } from "./firebase";
@@ -68,8 +69,11 @@ export function useSubmissions(me: AppUser | null) {
     const unsubs = queries.map(({ key, q }) =>
       onSnapshot(
         q,
+        { includeMetadataChanges: true },
         (snap) => {
-          if (!active) return;
+          // A locally queued batch can still lose a concurrent monthly
+          // filing. Keep displaying the last confirmed state until ack.
+          if (!active || snap.metadata.hasPendingWrites) return;
           const list = snap.docs.map(
             (d) => ({ ...(d.data() as Omit<Submission, "id">), id: d.id } as Submission)
           );
@@ -147,10 +151,10 @@ export async function updateStatus(
 }
 
 /** Notes are OBJECTS (never loose args) — Purchasing gotcha #4. */
-export async function addNote(id: string, me: AppUser, content: string) {
-  await updateDoc(doc(db, "submissions", id), {
+export async function addNote(s: Submission, me: AppUser, content: string) {
+  await updateDoc(doc(db, "submissions", s.id), {
     updatedAt: new Date().toISOString(),
-    notes: arrayUnion(makeNote(me, content, "note")),
+    notes: arrayUnion({ ...makeNote(me, content, "note"), bySubmitter: me.email === s.submittedBy }),
   });
 }
 
@@ -166,7 +170,7 @@ export async function createSubmission(
   }
 ) {
   const now = new Date().toISOString();
-  await addDoc(collection(db, "submissions"), {
+  const body = {
     ...data,
     submittedBy: me.email,
     submitterName: me.displayName,
@@ -175,7 +179,66 @@ export async function createSubmission(
     notes: [],
     createdAt: now,
     updatedAt: now,
+  };
+
+  if (data.type !== "monthly_update") {
+    await addDoc(collection(db, "submissions"), body);
+    return;
+  }
+
+  // Monthly = atomic one-per-(territory, Pacific month), Council P1. The
+  // submission and its claim are ONE batch: the claim doc id is
+  // {territory}_{YYYY-MM} and claims are create-only in rules for every
+  // role, so a second filing fails at the database no matter what the
+  // filer could see. Rules also require the pair to arrive together
+  // (getAfter cross-checks).
+  const subRef = doc(collection(db, "submissions"));
+  const claimRef = doc(db, "monthlyClaims", `${data.territory}_${data.reportingMonth}`);
+  const batch = writeBatch(db);
+  batch.set(subRef, body);
+  batch.set(claimRef, {
+    territory: data.territory,
+    reportingMonth: data.reportingMonth,
+    submissionId: subRef.id,
   });
+  await batch.commit();
+}
+
+/** A territory's monthly claim for one month — proves "report on file"
+ *  without access to the record itself (reads are scoped in rules).
+ *  Distinct from "you submitted": that needs submittedBy === your email. */
+export function useMonthlyClaim(territory: string | undefined, reportingMonth: string) {
+  type Receipt = "checking" | "unknown" | "filed" | "open";
+  const key = territory ? territory + "_" + reportingMonth : "";
+  const [receipt, setReceipt] = useState<{ key: string; state: Receipt }>();
+  useEffect(() => {
+    if (!key) return;
+    return onSnapshot(
+      doc(db, "monthlyClaims", key),
+      { includeMetadataChanges: true },
+      snap => {
+        const { hasPendingWrites, fromCache } = snap.metadata;
+        if (!hasPendingWrites)
+          setReceipt({ key, state: snap.exists() ? "filed" : fromCache ? "checking" : "open" });
+      },
+      () => setReceipt({ key, state: "unknown" })
+    );
+  }, [key]);
+  if (!key) return "open";
+  return receipt?.key === key ? receipt.state : "checking";
+}
+
+/** Classic and Analytics include a user's own territory in their totals.
+ * Include a proxy filing without requesting the report behind the receipt. */
+export function useReportedTerritories(me: AppUser | null, month: string, records: Submission[]) {
+  const active = new Set(records.filter(s => s.type === "monthly_update" && s.reportingMonth === month)
+    .map(s => s.territory));
+  const own = me?.ownTerritory;
+  const limited = own && (me.role === "submitter" || (me.role === "hr" && !me.territories.includes(own)));
+  const receipt = useMonthlyClaim(limited ? own : undefined, month);
+  if (own && receipt === "filed") active.add(own);
+  const uncertain = Boolean(own && !active.has(own) && (receipt === "unknown" || receipt === "checking"));
+  return { active, uncertain };
 }
 
 // ── Display helpers ───────────────────────────────────────────────────────

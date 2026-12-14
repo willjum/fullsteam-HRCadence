@@ -7,6 +7,7 @@ import { Status, STATUSES, STATUS_LABELS } from "../../lib/constants";
 import { monthLabel, TYPE_LABELS, useSubmissions } from "../../lib/submissions";
 import { isLiveUrgent } from "../../lib/status";
 import { reviewable } from "../../rework/queue";
+import { needsReply } from "../../lib/ticket";
 import type { Submission } from "../../types/models";
 import SubmissionCard from "./SubmissionCard";
 import SubmissionDrawer from "../drawer/SubmissionDrawer";
@@ -19,7 +20,7 @@ function isStatus(v: string | undefined): v is Status {
   return STATUSES.includes(v as Status);
 }
 
-export default function SubmissionsPage() {
+export default function SubmissionsPage({ deferTicket }: { deferTicket: boolean }) {
   const { theme } = useTheme();
   const { appUser } = useAuth();
   const { params, setPage } = useNav();
@@ -30,6 +31,7 @@ export default function SubmissionsPage() {
     isStatus(params.status) ? params.status : "all"
   );
   const [urgentOnly, setUrgentOnly] = useState(params.urgent === "1");
+  const [replyOnly, setReplyOnly] = useState(params.reply === "needed");
   const [monthFilter, setMonthFilter] = useState(params.month ?? "all");
   const [territoryFilter, setTerritoryFilter] = useState("all");
   const isType = (v: string | undefined): v is "monthly_update" | "mid_month" | "urgent_flag" =>
@@ -50,6 +52,7 @@ export default function SubmissionsPage() {
   useEffect(() => {
     setStatusFilter(isStatus(params.status) ? params.status : "all");
     setUrgentOnly(params.urgent === "1");
+    setReplyOnly(params.reply === "needed");
     setTypeFilter(isType(params.type) ? params.type : "all");
     setScope(isScope(params.scope) ? params.scope : null);
     // Deep-links fully re-target the view: a link WITHOUT month/territory
@@ -89,12 +92,14 @@ export default function SubmissionsPage() {
       .join(" ").toLowerCase().includes(q))
   );
   const filtered = matching.filter(s =>
+    (!replyOnly || (s.submittedBy === appUser?.email && needsReply(s))) &&
     !(scope === "review" && statusFilter === "pending" && s.imported && !urgentOnly) &&
     (statusFilter === "all" || s.status === statusFilter) &&
     (!urgentOnly || isLiveUrgent(s))
   );
 
   function chooseStatus(next: StatusFilter, urgent = false) {
+    setReplyOnly(false);
     setStatusFilter(next);
     setUrgentOnly(urgent);
   }
@@ -106,6 +111,9 @@ export default function SubmissionsPage() {
   // live snapshots keep arriving.
   const consumedDeepLink = useRef<string | null>(null);
   useEffect(() => {
+    // A native dialog can take focus even above an inert background. Load
+    // the feed during the intro, then consume the link on the first clear frame.
+    if (deferTicket) return;
     if (!params.submission) {
       consumedDeepLink.current = null;
       return;
@@ -121,7 +129,7 @@ export default function SubmissionsPage() {
       setSelectedId(params.submission);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.submission, params.tab, submissions]);
+  }, [deferTicket, params.submission, params.tab, submissions]);
 
   // Sidebar auto-collapses while the drawer is open (Purchasing behavior)
   useEffect(() => {
@@ -131,6 +139,7 @@ export default function SubmissionsPage() {
   }, [selected !== null]);
 
   const personal = scope === "own" || appUser?.role === "submitter";
+  const caughtUp = replyOnly && !submissions.some(s => s.submittedBy === appUser?.email && needsReply(s));
   const counters = {
     total: matching.length,
     urgent: matching.filter(isLiveUrgent).length,
@@ -189,8 +198,8 @@ export default function SubmissionsPage() {
           iconColor={theme.badgeShippingText}
           value={counters.followUps}
           label="Open Follow-Ups"
-          context={personal ? "from HR" : "open"}
-          active={statusFilter === "follow_up" && !urgentOnly}
+          context="open conversations"
+          active={statusFilter === "follow_up" && !urgentOnly && !replyOnly}
           onClick={() => chooseStatus("follow_up")}
         />
         <StatCard
@@ -207,9 +216,14 @@ export default function SubmissionsPage() {
 
       {/* Filters */}
       <div className="k-filters flex items-center gap-2 flex-wrap">
+        {replyOnly && (
+          <button className="rounded-full px-3 py-1.5 text-sm"
+            style={{ background: theme.brandAccentBg, color: theme.brandAccentText }}
+            onClick={() => setReplyOnly(false)} aria-label="Show all open follow-ups">Needs my reply ×</button>
+        )}
         {scope && appUser?.role !== "submitter" && (
           <button
-            onClick={() => setScope(null)}
+            onClick={() => { setScope(null); setReplyOnly(false); }}
             className="flex items-center gap-1.5 text-sm rounded-full px-3 py-1.5 cursor-pointer"
             style={{ background: theme.brandAccentBg, border: `1px solid ${theme.brandAccentBorder}`, color: theme.brandAccentText }}
             title="Clear scope — show the full feed"
@@ -278,10 +292,13 @@ export default function SubmissionsPage() {
             <Inbox size={20} style={{ color: theme.emptySub }} />
           </div>
           <h2 className="font-semibold" style={{ color: theme.emptyTitle }}>
-            {submissions.length === 0 ? "No submissions yet" : "Nothing matches these filters"}
+            {caughtUp
+              ? "You’re caught up" : submissions.length === 0 ? "No submissions yet" : "Nothing matches these filters"}
           </h2>
           <p className="text-sm max-w-sm" style={{ color: theme.emptySub }}>
-            {submissions.length === 0
+            {caughtUp
+              ? "No updates need your reply. Choose All to see your history."
+              : submissions.length === 0
               ? personal ? "Use New Update to submit your first report." : "Updates will appear here as territory managers submit them."
               : "Try clearing a filter."}
           </p>
@@ -296,7 +313,7 @@ export default function SubmissionsPage() {
               onClick={() => {
                 // ?tab=timeline (shell "personal follow-ups" link) means the
                 // user came here to reply — open every card on the composer.
-                setDrawerTab(params.tab === "timeline" ? "timeline" : undefined);
+                setDrawerTab(replyOnly && params.tab === "timeline" ? "timeline" : undefined);
                 setSelectedId(s.id);
               }}
             />

@@ -4,6 +4,8 @@ import { deriveTitle, TYPE_LABELS } from "../../lib/submissions";
 import { isLiveUrgent, typeMeta } from "../../lib/status";
 import type { Submission } from "../../types/models";
 import StatusBadge from "./StatusBadge";
+import { replyLabel, useSummary } from "../../lib/ticket";
+import { useAuth } from "../../lib/auth";
 import { initials } from "../../lib/users";
 import { AlertTriangle, Sparkles } from "lucide-react";
 
@@ -17,6 +19,8 @@ export default function SubmissionCard({
   onClick: () => void;
 }) {
   const { theme } = useTheme();
+  const { appUser } = useAuth();
+  const summary = useSummary(s);
   const activeFlags = Object.entries(s.flags ?? {}).filter(([, v]) => v);
 
   return (
@@ -87,7 +91,7 @@ export default function SubmissionCard({
           >
             {TYPE_LABELS[s.type]}
           </span>
-          <StatusBadge status={s.status} />
+          <StatusBadge status={s.status} label={replyLabel(s, s.submittedBy === appUser?.email)} />
         </div>
       </div>
 
@@ -95,7 +99,7 @@ export default function SubmissionCard({
       <div className="mt-3 flex items-start gap-2">
         <Sparkles size={14} className="mt-0.5 shrink-0" style={{ color: theme.drawerPillIcon }} />
         <p className="text-sm leading-relaxed" style={{ color: theme.drawerDesc }}>
-          {s.aiSummary ?? "AI summary pending…"}
+          {summary.text}
         </p>
       </div>
 

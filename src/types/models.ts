@@ -28,6 +28,7 @@ export interface TimelineNote {
   avatar: string;
   content: string;
   eventType: string; // "note" | "status_change" | "created" | ...
+  bySubmitter?: boolean; // Absent on older notes. Avoid embedding emails in the timeline.
   createdAt: string; // ISO
 }
 

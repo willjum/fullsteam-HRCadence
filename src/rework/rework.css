@@ -67,6 +67,7 @@
 .k-month button { min-height: 44px; justify-content: center; font-weight: 600; }
 .k-manager .k-direct { font-size: 13px; padding-inline: 14px; }
 .k-review-queue { scroll-margin-top: 84px; }
+.k-jump { display: none; }
 .k-review-queue:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 3px; }
 .k-month-action {
   background: var(--k-accent) !important;
@@ -76,6 +77,9 @@
 .k-month button:hover { filter: brightness(.94); }
 .k-manager h3, .k-personal h3 { font: 600 16px/1.35 var(--k-display); letter-spacing: -.02em; }
 @media (max-width: 959.98px) {
+  .k-jump { display: inline-flex; gap: 6px; align-items: center; align-self: start; min-height: 44px; font-size: 14px; font-weight: 600; }
+  .k-jump svg { transform: rotate(90deg); }
+  .k-queue-row > div:last-child { flex-wrap: wrap; }
   .k-direct, .k-queue-tabs > button, .k-personal button, .k-territories button { min-height: 44px; }
   .k-territories button[aria-label] { min-width: 44px; justify-content: center; }
   .k-queue-tabs { width: 100%; gap: 6px; }
