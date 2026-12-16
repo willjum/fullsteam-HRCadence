@@ -1,0 +1,331 @@
+/* The signed-out surface uses the same ink and rose family as KalendsEntry.
+   Keep its layout and typography independent of the signed-in theme. */
+.k-signin {
+  --ink: #120e13;
+  --ivory: #fff9f8;
+  --rose: #ff9da6;
+  --line: #ffd4d51f;
+  --subtle: #bcaeb6;
+  --display: "Space Grotesk", Inter, sans-serif;
+  --ease: cubic-bezier(.17,.72,.28,1);
+  font: 16px/normal Inter, sans-serif;
+  background: var(--ink);
+  color: var(--ivory);
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+}
+.k-signin button {
+  color: inherit; background: transparent; border: 0; font: inherit;
+  padding: 0; cursor: pointer; display: inline-flex; align-items: center;
+  justify-content: center; border-radius: 7px;
+  -webkit-tap-highlight-color: transparent;
+  transition: color .22s, background .22s, box-shadow .4s, transform .35s var(--ease);
+}
+.k-signin :is(a, button):focus-visible { outline: 3px solid var(--rose); outline-offset: 4px; }
+.k-signin button:hover { color: var(--rose); }
+.k-signin {
+  --edge: max(4.6vw, (100vw - 1630px) / 2);
+  position: relative; overflow: hidden; isolation: isolate;
+  display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh;
+}
+.k-signin::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(ellipse at 8% 48%, #331a222e,transparent 48%);
+}
+.k-signin > header, .k-signin > footer {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-inline: var(--edge);
+}
+.k-signin > header {
+  padding-block: clamp(19px,3.45svh,42px);
+  border-bottom: 1px solid var(--line);
+}
+.k-signin .signature, .k-signin .eyebrow, .k-signin .policy, .k-signin .transport { display: flex; align-items: center; }
+.k-signin .signature img { display: block; width: clamp(138px,11.5vw,189px); }
+.k-signin .signature span {
+  margin-left: 23px; padding-left: 23px; line-height: 22px;
+  border-left: 1px solid #ffe3e13a; color: #cbbeC4; font-size: 13.4px;
+  letter-spacing: -.015em; font-weight: 460;
+}
+.k-signin .eyebrow {
+  text-transform: uppercase; font-size: 11px; font-weight: 580;
+  letter-spacing: .17em; gap: 11px;
+}
+.k-signin .company {
+  display: grid; gap: .24em; color: #f5ebed;
+  font: 660 clamp(19.2px,1.56vw,24.8px)/.96 var(--display);
+  letter-spacing: -.055em; white-space: nowrap;
+}
+.k-signin .company span {
+  display: flex; align-items: center; gap: .61em;
+  font: 590 .416em/1 Inter,sans-serif; letter-spacing: .32em;
+  text-transform: uppercase; color: #efc4c5;
+}
+.k-signin .company span::before, .k-signin .company span::after {
+  content: ""; flex: 1; height: 1px;
+  background: linear-gradient(90deg, #ffabab2b, #ffacaca6);
+}
+.k-signin .company span::after { margin-left: -.32em; transform: scaleX(-1); }
+.k-signin main {
+  position: relative; flex: 1 0 auto; display: flex; align-items: center;
+  padding: clamp(30px,6svh,108px) calc(var(--edge) + 3vw);
+  overflow: hidden;
+}
+.k-signin section { position: relative; }
+.k-signin .eyebrow { color: var(--rose); gap: 14px; margin-bottom: clamp(18px,3svh,36px); }
+.k-signin h1 {
+  font-family: var(--display);
+  font-weight: 600; font-size: clamp(46.4px,min(5.42vw,9.9svh),100px);
+  line-height: 1.025; letter-spacing: -.064em;
+  margin-left: -.056em;
+}
+.k-signin em { color: var(--rose); font-style: normal; }
+.k-signin .signin {
+  width: min(100%,385px); margin-top: clamp(32px,6svh,74px);
+  font-size: 14.4px; font-weight: 430; letter-spacing: -.017em;
+  line-height: 1.5; color: #d7cbd0;
+}
+.k-signin .google {
+  position: relative; width: 100%; min-height: 58px;
+  padding: 14px 44px 14px 26px; gap: 12px; margin: 16px 0;
+  background: var(--ivory); color: #21171e; font-size: 16px;
+  font-weight: 620; letter-spacing: -.02em; border-radius: 14px;
+  box-shadow: 0 12px 30px #05040840, inset 0 1px 0 white;
+}
+.k-signin .google svg { flex-shrink: 0; }
+.k-signin .google svg:last-child { position: absolute; right: 23px; transition: transform .4s var(--ease); }
+.k-signin .google:is(:hover,:focus-visible) {
+  background: white; color: #29151f; transform: translateY(-2px);
+  box-shadow: 0 12px 48px #e8707b29, 0 0 0 4px #ff9da61a;
+}
+.k-signin .google:is(:hover,:focus-visible) svg:last-child { transform: translateX(5px); }
+.k-signin .google:active { transform: scale(.987); }
+.k-signin .google-mark path:nth-child(1) { fill: #4285f4; }
+.k-signin .google-mark path:nth-child(2) { fill: #34a853; }
+.k-signin .google-mark path:nth-child(3) { fill: #fbbc05; }
+.k-signin .google-mark path:nth-child(4) { fill: #ea4335; }
+.k-signin .google[aria-busy="true"] { cursor: progress; }
+.k-signin .signin [role="alert"] { margin-bottom: 14px; color: var(--rose); overflow-wrap: anywhere; }
+.k-signin .policy { color: var(--subtle); gap: 8px; font-size: 12.2px; letter-spacing: -.008em; }
+.k-signin .policy svg { stroke-width: 1.6; }
+.k-signin > footer {
+  position: relative; padding-block: clamp(12px,2.3svh,32px);
+  border-top: 1px solid var(--line); font-size: 12.8px; color: var(--subtle);
+}
+.k-signin .help { min-height: 44px; gap: 6px; font-weight: 480; color: #ded2d7; }
+.k-signin .help svg { color: var(--rose); }
+.k-signin .internal { position: absolute; left: 50%; transform: translateX(-50%); font-size: 11.8px; }
+.k-signin .transport { gap: 6px; }
+.k-signin .transport button, .k-signin dialog button {
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid var(--line); color: #ebdfe4;
+}
+.k-signin .transport button:hover, .k-signin dialog button:hover { background: #ffabab12; color: var(--rose); }
+.k-signin dialog {
+  color: var(--ivory); background: #23191ff7; border: 1px solid #ffd4d52e;
+  border-radius: 22px; padding: 0; margin: auto;
+  width: min(440px,90vw); box-shadow: 0 30px 120px #07040766;
+}
+.k-signin dialog::backdrop { background: #09060ba6; backdrop-filter: blur(16px); }
+.k-signin dialog article { padding: 36px 27px; }
+.k-signin dialog button { position: absolute; top: 16px; right: 16px; }
+.k-signin dialog h2 {
+  font: 600 24.8px/1.14 var(--display); letter-spacing: -.045em; padding-right: 42px;
+}
+.k-signin dialog p { font-size: 15px; line-height: 1.58; color: #dfd0d5; margin-top: 20px; }
+.k-signin dialog a { text-decoration: underline; text-underline-offset: 3px; color: var(--rose); overflow-wrap: anywhere; font-weight: 550; }
+
+/* Only the twelve fixed silhouettes should ever respond to the pointer. */
+.k-signin .scene {
+  pointer-events: none; position: absolute; inset: 0; overflow: hidden;
+  mask-image: linear-gradient(180deg,transparent,#000 12%,#000 86%,transparent);
+  --fl-night: #110c12;
+  --fl-shadow: #1b0812;
+  --fl-wine: #401728;
+  --fl-plum: #4c1229;
+  --fl-engraving: #571524;
+  --fl-burgundy: #782a3c;
+  --fl-ruby: #902339;
+  --fl-garnet: #a92c48;
+  --fl-crimson: #de5965;
+  --fl-cherry: #dc414f;
+  --fl-rose: #e86372;
+  --fl-coral: #f47780;
+  --fl-ember: #ff5c56;
+  --fl-sunset: #ff6c75;
+  --fl-blush: #ff9489;
+  --fl-peach: #ffa29a;
+  --fl-glow: #ffaf8f;
+  --fl-shell: #ffb19e;
+  --fl-sand: #ffc8ac;
+  --fl-apricot: #ffd5ac;
+  --fl-cream: #ffe7c9;
+  --fl-gold: #ffedc2;
+  --fl-light: #fff5d3;
+}
+.k-signin .sky {
+  position: absolute; display: block; overflow: visible;
+  left: min(72%,50% + 435px); top: 48%; transform: translate(-50%,-50%);
+  width: min(69vw,99svh,1080px); aspect-ratio: 1;
+  background:
+    radial-gradient(ellipse 39% 18% at 50% 79%, #ff9a782e, transparent 95%),
+    radial-gradient(ellipse 27% 26% at 50% 36%, #f347545e, transparent 90%),
+    radial-gradient(ellipse 50% 49% at 50% 50%, #98274270, #68213659 56%, transparent 100%);
+}
+.k-signin .scene::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg,var(--ink) 1%, #120e13db 26%, transparent 56%);
+  mask-image: linear-gradient(90deg,transparent 3%,black 33%);
+}
+.k-signin .scene::before {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 48% 73% at 72% 56%,#b335514f,transparent);
+  opacity: .65; transition: opacity .8s var(--ease);
+}
+.k-signin .still-mark { position: absolute; top: 22.5%; left: 26%; width: 48%; }
+.k-signin:has(.still-mark) .transport { display: none; }
+.k-signin .sky .flash { opacity: 0; }
+.k-signin .month-name {
+  font: 650 2.6px/1 var(--display); letter-spacing: .09em; text-transform: uppercase;
+  opacity: 0; user-select: none;
+}
+.k-signin .lift {
+  transform-box: fill-box; transform-origin: center;
+  transition: transform .48s cubic-bezier(.18,.8,.26,1);
+}
+.k-signin .recess, .k-signin .reflection { opacity: 0; transition: opacity .28s ease; }
+.k-signin .rim { transition: stroke-width .26s ease; }
+@media (any-hover: hover) and (any-pointer: fine) {
+  .k-signin .month-hit { pointer-events: all; }
+  /* The original footprint starts the lift. The raised glass can hold it too. */
+  .k-signin .month:hover .reflection { opacity: .36; pointer-events: fill; }
+  .k-signin .month:hover .rim { stroke-width: .245; }
+  .k-signin .month:hover .month-name { opacity: 1; transition: opacity .15s ease; }
+}
+@media (any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .k-signin:not([data-still]) .month:hover .lift {
+    transform: translate(var(--lift-x),var(--lift-y)) scale(1.10);
+    transition: transform .37s cubic-bezier(.17,.92,.3,1.13);
+  }
+  .k-signin:not([data-still]) .month:hover .recess { opacity: .86; }
+}
+.k-signin .sky .pearl,.k-signin .sky .fin { transform-box: fill-box; transform-origin: center; }
+.k-signin .sky .flare { transform-origin: 500px 790px; }
+.k-signin .sky .orbit { transform-origin: 0 0; }
+.k-signin .sky .object,.k-signin .sky .halo,.k-signin .sky .stars { transition: transform .95s var(--ease); }
+.k-signin .sky .halo { transform: translate(calc(var(--mx,0) * -12px),calc(var(--my,0) * -10px)); }
+.k-signin .sky .object { transform: translate(calc(var(--mx,0) * 17px),calc(var(--my,0) * 12px)); }
+.k-signin .sky .stars { transform: translate(calc(var(--mx,0) * -26px),calc(var(--my,0) * -18px)); }
+.k-signin:has(.google:is(:hover,:focus-visible)) .scene::before {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .k-signin .sky .pearl { animation: fl-dawn 1.5s var(--ease) both; }
+  .k-signin .sky .fin {
+    animation: fl-gather 1.08s var(--ease) calc(.04s + var(--i) * .051s) both;
+  }
+  .k-signin .sky .flash { animation: fl-glint 11s ease-in-out calc(1s + var(--i) * .094s) infinite; }
+  .k-signin .sky .halo { animation: fl-appear 2.4s var(--ease) both; }
+  .k-signin .sky .orbit { animation: fl-passage 84s linear infinite; }
+  .k-signin .sky .flare { animation: fl-radiance 6.4s ease-in-out infinite alternate; }
+  .k-signin[data-still] :is(.flash,.orbit,.flare,.pearl,.fin,.halo) { animation-play-state: paused; }
+}
+@keyframes fl-dawn { from { opacity: .08; transform: translateY(9px) scale(.7); } }
+@keyframes fl-gather { from { opacity: 0; transform: translate(var(--spread),var(--fall)) scale(.78); } }
+@keyframes fl-appear { from { opacity: 0; } }
+@keyframes fl-glint { 0%,10%,100% { opacity: 0; } 4% { opacity: .46; } }
+@keyframes fl-passage { to { transform: rotate(360deg); } }
+@keyframes fl-radiance { from { transform: scale(.65); opacity: .73; } to { transform: scale(1.19); } }
+@media (prefers-reduced-motion: reduce) {
+  .k-signin * { transition: none !important; }
+  .k-signin .google:is(:hover,:focus-visible,:active),.k-signin .google:is(:hover,:focus-visible) svg:last-child,.k-signin .sky :is(.object,.stars,.halo) { transform: none; }
+}
+@media (min-width: 801px) and (max-height: 670px) {
+  .k-signin > header { padding-block: 15px; }
+  .k-signin > footer { padding-block: 6px; }
+  .k-signin main { padding-block: 24px; }
+  .k-signin .eyebrow { margin-bottom: 14px; }
+  .k-signin .signin { margin-top: 25px; }
+  .k-signin .google { min-height: 51px; margin: 12px 0; }
+  .k-signin .sky { width: min(67vw,91svh); }
+}
+@media (max-width: 980px) {
+  .k-signin .signature span { display: none; }
+  .k-signin main { padding-inline: 5vw; }
+  .k-signin .signin { max-width: 345px; font-size: 13.8px; }
+  .k-signin .sky { left: 74%; }
+}
+@media (max-width: 800px) {
+  .k-signin { --edge: 5.6vw; }
+  .k-signin > header { padding-block: clamp(17px,2.55svh,24px); }
+  .k-signin .signature img { width: clamp(112px,31vw,145px); }
+  .k-signin .company { font-size: clamp(16px,4.25vw,18.9px); }
+  .k-signin .company span { font-size: .46em; }
+  .k-signin main {
+    flex-direction: column; justify-content: center; padding: 0 0 24px;
+    text-align: center;
+  }
+  .k-signin section { width: 100%; padding-inline: var(--edge); }
+  .k-signin .scene {
+    position: relative; width: 100%; height: clamp(166px,34svh,420px); flex: none;
+    mask-image: linear-gradient(180deg,transparent,#000 15%,#000 86%,transparent);
+  }
+  .k-signin .sky { left: 50%; top: 48%; width: min(124vw,47svh,566px); }
+  .k-signin .scene::after { display: none; }
+  .k-signin .scene::before {
+    background: radial-gradient(ellipse 64% 70% at 50% 60%,#9d324d55,transparent);
+  }
+  .k-signin .eyebrow { justify-content: center; font-size: 9.6px; margin: 7px 0 14px; }
+  .k-signin .eyebrow svg { display: none; }
+  .k-signin h1 { font-size: clamp(35.2px,min(11.65vw,6svh),68.8px); margin: 0; }
+  .k-signin .signin { width: 100%; max-width: 380px; margin: clamp(22px,4.4svh,43px) auto 0; font-size: 13.4px; }
+  .k-signin .google { margin: 14px 0; min-height: 54px; }
+  .k-signin .policy { justify-content: center; font-size: 11.7px; }
+  .k-signin > footer {
+    display: grid; grid-template-columns: 1fr auto; row-gap: 5px;
+    padding: 10px 0 max(15px,env(safe-area-inset-bottom));
+  }
+  .k-signin .help { justify-self: start; }
+  .k-signin .transport { grid-column: 2; grid-row: 1; }
+  .k-signin .internal { position: static; transform: none; grid-column: 1 / -1; text-align: center; font-size: 10.9px; }
+}
+@media (max-width: 800px) and (max-height: 700px) {
+  .k-signin > header { padding-block: 13px; }
+  .k-signin main { padding-bottom: 13px; }
+  .k-signin .scene { height: 30svh; min-height: 135px; }
+  .k-signin .sky { width: 41svh; min-width: 186px; }
+  .k-signin .eyebrow { margin: 3px 0 9px; font-size: 8.8px; }
+  .k-signin h1 { font-size: min(11.5vw,6.3svh); }
+  .k-signin .signin { margin-top: 17px; }
+  .k-signin .google { margin: 10px 0; min-height: 48px; }
+  .k-signin > footer { row-gap: 0; padding: 5px 0 10px; }
+}
+@media (max-width: 365px) {
+  .k-signin .signin { font-size: 12.2px; }
+  .k-signin .google { padding-inline: 16px 31px; gap: 7px; font-size: 14.6px; }
+  .k-signin .google svg:last-child { right: 15px; width: 16px; }
+  .k-signin .policy { font-size: 11px; }
+}
+/* A landscape phone has less room above the fold than a short laptop. */
+@media (min-width: 540px) and (max-height: 510px) {
+  .k-signin { --edge: max(4vw,env(safe-area-inset-left),env(safe-area-inset-right)); }
+  .k-signin > header { padding-block: 8px; }
+  .k-signin .signature img { width: 114px; }
+  .k-signin .company { font-size: 16px; }
+  .k-signin main {
+    display: flex; flex-direction: row; justify-content: flex-start;
+    padding: 10px var(--edge); text-align: left;
+  }
+  .k-signin section { padding: 0; width: min(52vw,335px); }
+  .k-signin .scene { position: absolute; height: 100%; }
+  .k-signin .sky { width: min(62vw,88svh); left: 76%; top: 48%; }
+  .k-signin .scene::before { background: radial-gradient(ellipse 45% 76% at 76% 50%,#9d324d55,transparent); }
+  .k-signin .eyebrow { display: none; }
+  .k-signin h1 { font-size: clamp(28px,9.3svh,43.2px); margin: 0; }
+  .k-signin .signin { margin: 15px 0 0; font-size: 12.2px; }
+  .k-signin .google { margin-block: 8px; min-height: 44px; padding: 10px 30px 10px 15px; font-size: 14.4px; gap: 7px; }
+  .k-signin .google svg:last-child { right: 13px; }
+  .k-signin .policy { font-size: 11px; justify-content: flex-start; }
+  .k-signin > footer { display: flex; padding-block: 4px; }
+  .k-signin .internal { position: static; transform: none; font-size: 10.4px; }
+}

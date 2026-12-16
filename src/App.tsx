@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useAuth } from "./lib/auth";
 import { useTheme } from "./theme/ThemeContext";
 import { useNav } from "./lib/navigation";
@@ -10,12 +10,24 @@ import SubmissionsPage from "./components/feed/SubmissionsPage";
 import AnalyticsPage from "./components/analytics/AnalyticsPage";
 import DashboardPage from "./components/dashboard/DashboardPage";
 import TerritoryProfile from "./components/territory/TerritoryProfile";
-import ReworkDashboard from "./rework/ReworkDashboard";
+import ReworkDashboard, { type NewUpdateHandler } from "./rework/ReworkDashboard";
 import AppShell from "./components/shell/AppShell";
+import HelpCenter from "./components/help/HelpCenter";
 import FormModal from "./forms/FormModal";
 import type { Submission } from "./types/models";
+import type { MonthlyDraft } from "./lib/monthlyDrafts";
 import { canManageUsers } from "./lib/visibility";
 import { ShieldAlert } from "lucide-react";
+
+// Keep navigation and any unsent work mounted if a tab predates a release.
+function profileUnavailable() {
+  return {default: () => <div role="alert">
+    <p>This profile couldn’t load. Save any unfinished work before refreshing.</p>
+    <button className="underline mt-2" onClick={()=>window.location.reload()}>Refresh Kalends</button>
+  </div>};
+}
+const TerritoryWorkspace = lazy(() => import("./components/profile/TerritoryWorkspace").catch(profileUnavailable));
+const PersonalProfile = lazy(() => import("./components/profile/PersonalProfile").catch(profileUnavailable));
 
 function Spinner() {
   const { theme } = useTheme();
@@ -72,11 +84,12 @@ function NotProvisioned() {
 function Main({ deferTicket }: { deferTicket: boolean }) {
   const { page, setPage } = useNav();
   const { appUser } = useAuth();
-  const [form, setForm] = useState<{ type?: Submission["type"] } | null>(null);
-  const onNewUpdate = (type?: Submission["type"]) => setForm({ type });
+  const [form, setForm] = useState<{ type?: Submission["type"]; draft?: MonthlyDraft } | null>(null);
+  const onNewUpdate: NewUpdateHandler = (type, draft) => setForm({ type, draft });
   const rework = appUser?.dashboardRework === true;
   const manager = rework && appUser?.role === "submitter";
   const unavailable = (page === "users" && !canManageUsers(appUser))
+    || (!rework && (page==="help" || page==="faq" || page==="profile"))
     || (manager && (page === "analytics" || page === "territory"));
 
   // Preserve valid saved links. A hidden page should never mount its listeners.
@@ -90,6 +103,7 @@ function Main({ deferTicket }: { deferTicket: boolean }) {
       {form && (
         <FormModal
           initialType={form.type}
+          draft={form.draft}
           onClose={(submitted) => {
             setForm(null);
             if (submitted) setPage("submissions", rework ? { scope: "own" } : {});
@@ -97,10 +111,16 @@ function Main({ deferTicket }: { deferTicket: boolean }) {
         />
       )}
       {page === "users" && <UsersTab />}
+      {page === "profile" && rework && <Suspense fallback={<p role="status">Loading profile…</p>}>
+        <PersonalProfile me={appUser}/>
+      </Suspense>}
+      {rework && <HelpCenter key={JSON.stringify([appUser.email,appUser.role,appUser.territories,appUser.ownTerritory])} me={appUser}/>}
       {page === "dashboard" && (rework ? <ReworkDashboard onNewUpdate={onNewUpdate} /> : <DashboardPage />)}
       {page === "submissions" && <SubmissionsPage deferTicket={deferTicket} />}
       {page === "analytics" && <AnalyticsPage />}
-      {page === "territory" && <TerritoryProfile />}
+      {page === "territory" && (rework ?
+        <Suspense fallback={<p role="status">Loading territory…</p>}><TerritoryWorkspace me={appUser}/></Suspense>
+        : <TerritoryProfile />)}
     </AppShell>
   );
 }

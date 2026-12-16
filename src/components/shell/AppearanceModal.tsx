@@ -1,163 +1,66 @@
-import { useDialogFocus } from "../ui/useDialogFocus";
 import { createPortal } from "react-dom";
-import { useTheme } from "../../theme/ThemeContext";
-import { THEMES, ThemeId } from "../../theme/themes";
 import { Check, Moon, Sun, X } from "lucide-react";
+import { useTheme } from "../../theme/ThemeContext";
+import { THEMES, type ThemeTokens } from "../../theme/themes";
+import { useDialogFocus } from "../ui/useDialogFocus";
 
-const DESCRIPTIONS: Record<ThemeId, string> = {
-  dark: "The original deep-black theme",
-  "dark-hc": "Black, with brighter text",
-  "dark-rose": "Deep black, rose accents",
-  light: "Clean, cool white",
-  "light-warm": "Soft, warm paper tones",
-  "light-rose": "Crisp white, rose accents",
-};
-
-function ThemeCard({
-  id,
-  selected,
-  onSelect,
-}: {
-  id: ThemeId;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  const { theme } = useTheme();
-  const t = THEMES[id];
+function Preview({ t }: { t: ThemeTokens }) {
   return (
-    <button
-      aria-pressed={selected}
-      onClick={onSelect}
-      className="text-left rounded-xl p-3 cursor-pointer relative"
-      style={{
-        background: theme.panelBg,
-        border: `1px solid ${selected ? theme.navActiveBorder : theme.panelBorder}`,
-        boxShadow: selected ? `0 0 0 1px ${theme.navActiveBorder}` : "none",
-      }}
-    >
-      {/* Mini preview */}
-      <div
-        className="rounded-lg p-2.5 mb-2.5 flex flex-col gap-1.5"
-        style={{ background: t.appBg, border: `1px solid ${t.panelBorder}` }}
-      >
-        <div className="h-1.5 rounded-full w-3/4" style={{ background: t.rowTitle, opacity: 0.85 }} />
-        <div className="h-1.5 rounded-full w-1/2" style={{ background: t.emptySub, opacity: 0.6 }} />
-        <div className="flex items-center gap-1 mt-0.5">
-          <div className="w-1.5 h-1.5 rounded-full" style={{ background: t.navActiveBarColor }} />
-          <div className="h-1 rounded-full w-1/3" style={{ background: t.emptySub, opacity: 0.4 }} />
-        </div>
-      </div>
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <div className="text-sm font-medium" style={{ color: theme.rowTitle }}>
-            {t.label}
-          </div>
-          <div className="text-xs mt-0.5" style={{ color: theme.emptySub }}>
-            {DESCRIPTIONS[id]}
-          </div>
-        </div>
-        {selected && (
-          <div
-            className="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
-            style={{ background: t.navActiveBarColor }}
-          >
-            <Check size={12} color={t.headerTitle} />
-          </div>
-        )}
-      </div>
-    </button>
+    <span aria-hidden className="flex h-24 overflow-hidden rounded-lg"
+      style={{ background: t.appBg, border: "1px solid " + t.panelBorder }}>
+      <span className="w-1/4 p-1.5 space-y-1" style={{ background: t.sidebarBg, borderRight: "1px solid " + t.panelBorder }}>
+        <span className="block w-2/3 h-1 rounded mb-2" style={{ background: t.headerTitle }} />
+        <span className="block h-2 rounded" style={{ background: t.brandAccent }} />
+        <span className="block h-1 rounded" style={{ background: t.panelBorder }} />
+      </span>
+      <span className="flex-1 p-2 space-y-1">
+        <span className="flex justify-between py-1"><span className="w-1/3 h-1 rounded" style={{ background: t.headerTitle }} />
+          <span className="w-1/4 h-1.5 rounded" style={{ background: t.ctaBg }} /></span>
+        <span className="block rounded p-1.5 space-y-1" style={{ background: t.panelBg, border: "1px solid " + t.panelBorder }}>
+          {[1,2,3].map(i => <span key={i} className="block h-1 rounded" style={{ background: t.panelBorder }} />)}
+        </span>
+      </span>
+    </span>
   );
 }
 
 export default function AppearanceModal({ onClose }: { onClose: () => void }) {
-  const { theme, darkPref, lightPref, setTheme } = useTheme();
-
+  const { theme, setTheme } = useTheme();
   const dialog = useDialogFocus(onClose);
-
-  const sectionLabel = {
-    color: theme.navSectionLabel,
-  };
-
-  // Portal to <body>: the sidebar is position:sticky, which creates a
-  // stacking context — a fixed modal rendered inside it would paint UNDER
-  // the main content regardless of z-index.
   return createPortal(
     <dialog className="k-dialog k-appearance" aria-label="Appearance" ref={dialog}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-        <div
-          className="w-full overflow-hidden"
-          style={{
-            background: theme.drawerBg,
-            border: `1px solid ${theme.drawerBorder}`,
-            boxShadow: theme.drawerShadow,
-          }}
-        >
-          <div
-            className="flex items-center justify-between px-5 py-4"
-            style={{ borderBottom: `1px solid ${theme.drawerHeaderBorder}` }}
-          >
-            <div>
-              <h2 className="font-semibold" style={{ color: theme.drawerTitle }}>
-                Appearance
-              </h2>
-              <p className="text-xs mt-0.5" style={{ color: theme.drawerMeta }}>
-                Set your dark and light themes
-              </p>
-            </div>
-            <button
-              aria-label="Close"
-              onClick={onClose}
-              className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer"
-              style={{
-                background: theme.drawerCloseBg,
-                border: `1px solid ${theme.drawerCloseBorder}`,
-                color: theme.drawerCloseColor,
-              }}
-            >
-              <X size={15} />
-            </button>
-          </div>
-
-          <div className="p-5 flex flex-col gap-5">
-            <div>
-              <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider mb-2" style={sectionLabel}>
-                <Moon size={11} /> Dark mode preference
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <ThemeCard id="dark" selected={darkPref === "dark"} onSelect={() => setTheme("dark")} />
-                <ThemeCard id="dark-hc" selected={darkPref === "dark-hc"} onSelect={() => setTheme("dark-hc")} />
-                <ThemeCard id="dark-rose" selected={darkPref === "dark-rose"} onSelect={() => setTheme("dark-rose")} />
-              </div>
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider mb-2" style={sectionLabel}>
-                <Sun size={11} /> Light mode preference
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <ThemeCard id="light" selected={lightPref === "light"} onSelect={() => setTheme("light")} />
-                <ThemeCard id="light-warm" selected={lightPref === "light-warm"} onSelect={() => setTheme("light-warm")} />
-                <ThemeCard id="light-rose" selected={lightPref === "light-rose"} onSelect={() => setTheme("light-rose")} />
-              </div>
-            </div>
-          </div>
-
-          <div
-            className="flex items-center justify-between px-5 py-4"
-            style={{ borderTop: `1px solid ${theme.drawerActionBorder}` }}
-          >
-            <p className="text-xs" style={{ color: theme.emptySub }}>
-              The Dark/Light toggle uses these picks.
-            </p>
-            <button
-              onClick={onClose}
-              className="text-sm rounded-lg px-4 py-2 font-medium cursor-pointer"
-              style={{ background: theme.ctaBg, border: `1px solid ${theme.ctaBorder}`, color: theme.ctaText }}
-            >
-              Done
-            </button>
-          </div>
+      <div className="p-5 space-y-4" style={{ background: theme.drawerBg, color: theme.headerTitle,
+        border: "1px solid " + theme.drawerBorder, boxShadow: theme.drawerShadow }}>
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-semibold tracking-tight" style={{ fontFamily: theme.displayFont }}>Appearance</h2>
+          <button className="k-icon" aria-label="Close" onClick={onClose}><X size={18} /></button>
         </div>
-    </dialog>,
-    document.body
+        <div className="flex flex-wrap gap-3">
+          {Object.values(THEMES).map(t => {
+            const selected = theme.id === t.id;
+            const Icon = t.isDark ? Moon : Sun;
+            return (
+              <button key={t.id} aria-pressed={selected} onClick={() => setTheme(t.id)}
+                className="flex-1 min-w-32 rounded-xl p-2.5 text-left"
+                style={{ background: selected ? theme.brandAccentBg : theme.appBg,
+                  border: "1px solid " + (selected ? theme.brandAccent : theme.panelBorder) }}>
+                <Preview t={t} />
+                <span className="flex items-center gap-2 mt-3 text-sm font-semibold">
+                  <Icon size={15} />{t.label}
+                  {selected && <Check size={16} className="ml-auto" style={{ color: theme.brandAccentText }} />}
+                </span>
+                <span className="block mt-1 text-xs" style={{ color: theme.headerSubtitle }}>{t.isDark ? "Dark" : "Light"}</span>
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-xs" style={{ color: theme.headerSubtitle }}>Saved in this browser.</p>
+          <button className="rounded-lg px-5 py-2 font-semibold text-sm" style={{ background: theme.ctaBg, color: theme.ctaText }}
+            onClick={onClose}>Done</button>
+        </div>
+      </div>
+    </dialog>, document.body
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../../lib/auth";
 import { useTheme } from "../../theme/ThemeContext";
 import { useNav } from "../../lib/navigation";
+import { useWorkspace } from "../../lib/workspace";
 import { useUi } from "../../lib/ui";
 import { monthLabel, useSubmissions } from "../../lib/submissions";
 import { currentReportingMonth } from "../../forms/registry";
@@ -42,6 +43,7 @@ export default function TerritoryProfile() {
   const { theme } = useTheme();
   const { appUser } = useAuth();
   const { params, setPage } = useNav();
+  const workspace = useWorkspace();
   const { setDrawerOpen } = useUi();
   const { submissions, loading, error } = useSubmissions(appUser);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -123,13 +125,13 @@ export default function TerritoryProfile() {
     <div className="flex flex-col gap-5">
       {/* Back + hero */}
       <div>
-        <button
+        {!workspace && <button
           onClick={() => setPage("dashboard")}
           className="flex items-center gap-1.5 text-xs mb-3 cursor-pointer"
           style={{ color: theme.emptySub }}
         >
-          <ArrowLeft size={13} /> Dashboard
-        </button>
+          <ArrowLeft size={13} /> {appUser?.dashboardRework ? "Overview" : "Dashboard"}
+        </button>}
         <div className="flex items-end justify-between gap-4 flex-wrap">
           <div>
             <p className="text-[11px] uppercase tracking-widest mb-1" style={{ color: theme.brandAccentText }}>

@@ -55,6 +55,85 @@ service cloud.firestore {
         && (me() != email || request.resource.data.role == 'admin');
     }
 
+    function canSeeReceipt(territory) {
+      return isAdmin() || isExecutive()
+        || (isHr() && territory in myDoc().territories)
+        || ('ownTerritory' in myDoc() && territory == myDoc().ownTerritory);
+    }
+
+    // Manager selections are explicit, separate from the AI-owned flags.
+    function validChoices(a, partial) {
+      let choices = partial ? ['Yes', 'No', ''] : ['Yes', 'No'];
+      return a.get('hrResponseDelays', '') in choices
+        && a.get('sopUpdates', '') in choices
+        && a.get('protectedLeave', '') in choices
+        && a.get('exitInterview', '') in choices
+        && a.get('supportNeeded', '') in choices
+        && a.get('recurringQuestions', '') in choices
+        && (a.get('hrResponseDelays', '') == 'Yes'
+            ? a.get('waiting', '') in choices : !('waiting' in a))
+        && (a.get('exitInterview', '') == 'Yes'
+            ? a.get('exitFollowUp', '') in choices : !('exitFollowUp' in a))
+        && a.get('clarification', 'Yes') == 'Yes' && a.get('update', 'Yes') == 'Yes'
+        && a.get('training', 'Yes') == 'Yes'
+        && (a.keys().hasAny(['clarification', 'update', 'training'])
+            ? a.get('sopUpdates', '') == 'Yes' : partial || a.sopUpdates == 'No')
+        && (!('supportBy' in a) || (a.supportNeeded == 'Yes' && a.supportBy is string
+            && a.supportBy.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')));
+    }
+    function validMonthlyResponses(m) {
+      let key = request.resource.data.territory + '_' + request.resource.data.reportingMonth;
+      let draft = /databases/$(database)/documents/users/$(me())/monthlyDrafts/$(key);
+      return myDoc().get('dashboardRework', false) == true && exists(draft) && !existsAfter(draft)
+        && m is map && m.keys().hasOnly(['version', 'choices']) && m.version == 1
+        && m.choices is map && m.choices.keys().hasOnly(['hrResponseDelays', 'sopUpdates',
+          'protectedLeave', 'exitInterview', 'supportNeeded', 'recurringQuestions', 'waiting',
+          'exitFollowUp', 'clarification', 'update', 'training', 'supportBy'])
+        && validChoices(m.choices, false)
+        && m.choices.diff(get(draft).data.answers).affectedKeys().hasOnly([
+          'delayedRequest', 'sopName', 'leaveNames', 'leaveUpdate', 'exitSummary',
+          'supportRequest', 'recurringDetail', 'additionalContext']);
+    }
+
+    // Drafts live outside every submission listener and notification trigger.
+    // No inherited admin or reviewer access. Each user reads only their own
+    // subcollection, including after restarting the app on another device.
+    match /users/{owner}/monthlyDrafts/{slot} {
+      function author() {
+        return isProvisioned() && owner == me() && myDoc().get('dashboardRework', false) == true;
+      }
+      function text(a, field, topic) {
+        return !(field in a) || (a[field] is string && a[field].size() <= 5000
+          && (topic == '' || a.get(topic, '') == 'Yes'));
+      }
+      function validDraft(d) {
+        let a = d.answers;
+        return d.keys().hasOnly(['version','territory','reportingMonth','answers','step','revision','savedAt'])
+          && d.version == 1 && d.savedAt == request.time
+          && d.step is int && d.step >= 0 && d.step <= 3
+          && d.revision is string && d.revision.matches('[a-zA-Z0-9]{20}')
+          && d.territory is string && d.territory.size() > 0 && d.territory.size() <= 200
+          && (!('ownTerritory' in myDoc()) || d.territory == myDoc().ownTerritory)
+          && d.reportingMonth is string && d.reportingMonth.matches('[0-9]{4}-(0[1-9]|1[0-2])')
+          && slot == d.territory + '_' + d.reportingMonth
+          // A private draft must not act as a probe for an out-of-scope receipt.
+          && (!canSeeReceipt(d.territory) || !existsAfter(/databases/$(database)/documents/monthlyClaims/$(slot)))
+          && a is map && a.keys().hasOnly(['hrResponseDelays', 'sopUpdates', 'protectedLeave',
+              'exitInterview', 'supportNeeded', 'recurringQuestions', 'waiting', 'exitFollowUp',
+              'clarification', 'update', 'training', 'supportBy', 'delayedRequest', 'sopName',
+              'leaveNames', 'leaveUpdate', 'exitSummary', 'supportRequest', 'recurringDetail', 'additionalContext'])
+          && validChoices(a, true)
+          && text(a, 'delayedRequest', 'hrResponseDelays') && text(a, 'sopName', 'sopUpdates')
+          && text(a, 'leaveNames', 'protectedLeave') && text(a, 'leaveUpdate', 'protectedLeave')
+          && text(a, 'exitSummary', 'exitInterview') && text(a, 'supportRequest', 'supportNeeded')
+          && text(a, 'recurringDetail', 'recurringQuestions') && text(a, 'additionalContext', '');
+      }
+      allow get, list, delete: if author();
+      allow create: if author() && validDraft(request.resource.data);
+      allow update: if author() && validDraft(request.resource.data)
+        && request.resource.data.revision != resource.data.revision;
+    }
+
     // ── submissions ─────────────────────────────────────────────────────
     match /submissions/{id} {
       // New clients distinguish the submitter from a same-name reviewer.
@@ -102,6 +181,9 @@ service cloud.firestore {
         && request.resource.data.territory is string
         && request.resource.data.territory.size() > 0
         && !request.resource.data.keys().hasAny(['aiSummary', 'flags', 'imported'])
+        && (!('monthlyResponses' in request.resource.data)
+          || (request.resource.data.type == 'monthly_update'
+              && validMonthlyResponses(request.resource.data.monthlyResponses)))
         && request.resource.data.urgent == false
         && request.resource.data.notes is list
         && request.resource.data.notes.size() == 0
@@ -131,6 +213,7 @@ service cloud.firestore {
       // other records except for monthly identity. Own records use the reply clause.
       allow update: if (isAdmin()
             && sameMonthlySlot()
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['monthlyResponses'])
             && validStatus()
             && request.resource.data.submittedBy == resource.data.submittedBy
             && resource.data.submittedBy != me()
@@ -178,9 +261,7 @@ service cloud.firestore {
       // readable as missing in the same scope as a filed one.
       function canReadSlot() {
         let territory = claimId.split('_[0-9]{4}-[0-9]{2}$')[0];
-        return isAdmin() || isExecutive()
-          || (isHr() && territory in myDoc().territories)
-          || ('ownTerritory' in myDoc() && territory == myDoc().ownTerritory);
+        return canSeeReceipt(territory);
       }
       allow get: if isProvisioned() && canReadSlot();
       allow list: if isAdmin() || isExecutive()

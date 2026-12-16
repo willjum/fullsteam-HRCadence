@@ -16,18 +16,49 @@ import type { Submission } from "../types/models";
 import { useDialogFocus } from "../components/ui/useDialogFocus";
 import { useDraftGuard } from "../components/ui/DraftGuard";
 import FieldInput from "./FieldInput";
+import MonthlyForm from "./MonthlyForm";
+import QuickUpdate from "./QuickUpdate";
+import { isQuickType, type QuickType } from "./quickFields";
+import { loadDraft, type MonthlyDraft } from "../lib/monthlyDrafts";
+import type { MonthlySlot } from "./monthly";
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 
-export default function FormModal({ initialType, onClose }: {
+interface FormProps {
   initialType?: Submission["type"];
+  draft?: MonthlyDraft;
   onClose: (submitted: boolean) => void;
+}
+
+export default function FormModal(props: FormProps) {
+  const { appUser } = useAuth();
+  const [monthly, setMonthly] = useState<{ slot: MonthlySlot; draft?: MonthlyDraft } | null>(() =>
+    props.draft ? { slot: { territory: props.draft.territory, reportingMonth: props.draft.reportingMonth }, draft: props.draft } : null);
+  const [basics, setBasics] = useState<MonthlySlot>();
+  const [quick, setQuick] = useState<QuickType | null>(() => isQuickType(props.initialType) ? props.initialType : null);
+  if (monthly && appUser?.dashboardRework && (!appUser.ownTerritory || appUser.ownTerritory === monthly.slot.territory)) {
+    return <MonthlyForm me={appUser} slot={monthly.slot} initial={monthly.draft}
+      onClose={props.onClose} onBack={() => { setBasics(monthly.slot); setMonthly(null); }} />;
+  }
+  if (quick && appUser?.dashboardRework) {
+    return <QuickUpdate key={quick} type={quick} me={appUser} initial={basics}
+      onClose={props.onClose} changeType={slot => { setBasics(slot); setQuick(null); }} />;
+  }
+  return <UpdatePicker {...props} initialType={appUser?.dashboardRework ? undefined : props.initialType}
+    basics={basics} startMonthly={(slot, draft) => setMonthly({slot, draft})}
+    startQuick={(type, slot) => { setBasics(slot); setQuick(type); }} />;
+}
+
+function UpdatePicker({ initialType, onClose, basics, startMonthly, startQuick }: FormProps & {
+  basics?: MonthlySlot;
+  startMonthly: (slot: MonthlySlot, draft?: MonthlyDraft) => void;
+  startQuick: (type: QuickType, slot: MonthlySlot) => void;
 }) {
   const { theme } = useTheme();
   const { appUser } = useAuth();
 
   const [typeId, setTypeId] = useState<string>(initialType ?? "monthly_update");
-  const [territory, setTerritory] = useState(appUser?.ownTerritory ?? "");
-  const [reportingMonth, setReportingMonth] = useState(currentReportingMonth());
+  const [territory, setTerritory] = useState(appUser?.ownTerritory ?? basics?.territory ?? "");
+  const [reportingMonth, setReportingMonth] = useState(basics?.reportingMonth ?? currentReportingMonth());
   const [values, setValues] = useState<Record<string, string>>({});
   const [step, setStep] = useState(0); // 0 = Basics, then config.steps
   const [touchedNext, setTouchedNext] = useState(false);
@@ -41,6 +72,7 @@ export default function FormModal({ initialType, onClose }: {
   const effectiveMonth = monthLocked ? currentReportingMonth() : reportingMonth;
   const totalSteps = config.steps.length + 1;
   const territoryLocked = Boolean(appUser?.ownTerritory);
+  const monthlySetup = step === 0 && typeId === "monthly_update" && appUser?.dashboardRework;
 
   const [checking, setChecking] = useState(false);
   const { guard, confirmation } = useDraftGuard(!done && Object.values(values).some(v => v.trim()));
@@ -108,6 +140,20 @@ export default function FormModal({ initialType, onClose }: {
       } finally {
         setChecking(false);
       }
+      if (!dialog.current?.open) return;
+      if (appUser.dashboardRework) {
+        setChecking(true);
+        try {
+          const slot = { territory, reportingMonth };
+          const draft = await loadDraft(appUser.email, slot);
+          if (dialog.current?.open) startMonthly(slot, draft ?? undefined);
+        } catch {
+          setError("We couldn’t check your private drafts. Check your connection and try again.");
+        } finally {
+          setChecking(false);
+        }
+        return;
+      }
     }
 
     setTouchedNext(false);
@@ -154,7 +200,7 @@ export default function FormModal({ initialType, onClose }: {
   };
 
   return (
-    <dialog className="k-dialog k-form" ref={dialog} aria-labelledby="update-title"
+    <dialog className={monthlySetup ? "k-dialog k-form mf-setup" : "k-dialog k-form"} ref={dialog} aria-labelledby="update-title"
       onClick={e => { if (e.target === e.currentTarget) dismiss(); }}>
         <div
           className="w-full flex flex-col overflow-hidden k-form-inner"
@@ -175,8 +221,8 @@ export default function FormModal({ initialType, onClose }: {
               </h2>
               {!done && (
                 <p className="text-xs mt-0.5" style={{ color: theme.drawerMeta }}>
-                  Step {step + 1} of {totalSteps} ·{" "}
-                  {step === 0 ? "Basics" : config.steps[step - 1].title}
+                  {monthlySetup ? "Confirm the report type and month." :
+                    <>Step {step + 1} of {totalSteps} · {step === 0 ? "Basics" : config.steps[step - 1].title}</>}
                 </p>
               )}
             </div>
@@ -224,17 +270,21 @@ export default function FormModal({ initialType, onClose }: {
                       <button
                         key={t.id}
                         type="button"
-                        aria-pressed={typeId === t.id}
+                        aria-pressed={monthlySetup && isQuickType(t.id) ? undefined : typeId === t.id}
                         onClick={() => {
                           if (typeId === t.id || checking) return;
                           guard(() => {
+                            if (monthlySetup && isQuickType(t.id)) {
+                              startQuick(t.id, { territory, reportingMonth });
+                              return;
+                            }
                             setTypeId(t.id);
                             setValues({});
                             setError(null);
                             setTouchedNext(false);
                           });
                         }}
-                        className="text-left rounded-xl p-4 cursor-pointer"
+                        className="text-left rounded-xl p-4 cursor-pointer relative"
                         style={
                           typeId === t.id
                             ? {
@@ -254,8 +304,12 @@ export default function FormModal({ initialType, onClose }: {
                           {t.label}
                         </div>
                         <div className="text-xs mt-0.5" style={{ color: theme.emptySub }}>
-                          {t.description}
+                          {monthlySetup ? (t.id === "monthly_update" ? "Six questions. Your private draft saves automatically."
+                            : t.id === "mid_month" ? "Share just the topics that changed."
+                            : "Ask HR to address a time-sensitive issue.") : t.description}
                         </div>
+                        {monthlySetup && isQuickType(t.id) &&
+                          <ChevronRight className="qu-open" size={17} aria-hidden />}
                       </button>
                     ))}
                   </div>
@@ -305,6 +359,8 @@ export default function FormModal({ initialType, onClose }: {
                       className="w-full text-sm rounded-xl px-3 py-2.5 cursor-pointer"
                       style={selectStyle}
                     >
+                      {!reportingMonthOptions().some(m => m.value === reportingMonth) &&
+                        <option value={reportingMonth}>{monthLabel(reportingMonth)}</option>}
                       {reportingMonthOptions().map((m) => (
                         <option key={m.value} value={m.value}>{m.label}</option>
                       ))}
@@ -372,7 +428,7 @@ export default function FormModal({ initialType, onClose }: {
               </button>
             ) : (
               <>
-                <button
+                {monthlySetup ? <button className="mf-cancel" onClick={dismiss}>Cancel</button> : <button
                   onClick={() => {
                     setTouchedNext(false);
                     setStep((s) => Math.max(0, s - 1));
@@ -382,8 +438,8 @@ export default function FormModal({ initialType, onClose }: {
                   style={{ background: theme.clearBg, border: `1px solid ${theme.clearBorder}`, color: theme.clearText }}
                 >
                   <ChevronLeft size={14} /> Back
-                </button>
-                <div className="flex items-center gap-1.5">
+                </button>}
+                {!monthlySetup && <div className="flex items-center gap-1.5">
                   {Array.from({ length: totalSteps }, (_, i) => (
                     <div
                       key={i}
@@ -391,12 +447,12 @@ export default function FormModal({ initialType, onClose }: {
                       style={{ background: i <= step ? theme.navActiveBarColor : theme.progressTrackBg }}
                     />
                   ))}
-                </div>
+                </div>}
                 {step < totalSteps - 1 ? (
                   <button
                     onClick={next} disabled={checking}
                     className="flex items-center gap-1.5 text-sm rounded-lg px-4 py-2 font-medium cursor-pointer"
-                    style={{ background: theme.ctaBg, border: `1px solid ${theme.ctaBorder}`, color: theme.ctaText }}
+                    style={monthlySetup ? undefined : { background: theme.ctaBg, border: `1px solid ${theme.ctaBorder}`, color: theme.ctaText }}
                   >
                     {checking ? "Checking…" : "Next"} <ChevronRight size={14} />
                   </button>

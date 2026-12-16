@@ -37,7 +37,21 @@
 .ticket-status-option { color: var(--ticket-quiet); }
 .ticket-status-option select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .ticket-state:focus-within, .ticket-scroll:focus-visible { outline: 2px solid var(--ticket-accent); outline-offset: -2px; border-radius: 8px; }
-.ticket-tabs { gap: 24px; margin-top: 14px; }
+.ticket-toolbar, .ticket-steps { display: flex; align-items: center; }
+.ticket-toolbar { justify-content: space-between; gap: 0 10px; flex-wrap: wrap; margin-top: 14px; }
+.ticket-tabs { gap: 24px; }
+.ticket-steps {
+  gap: 4px;
+  color: var(--ticket-quiet);
+  font-size: 13px;
+  font-weight: 540;
+  font-variant-numeric: tabular-nums;
+  margin-inline: auto -8px;
+}
+.ticket-steps button { width: 34px; height: 34px; border-radius: 10px; color: var(--ticket-text); }
+.ticket-steps button:disabled { opacity: .32; }
+.ticket-steps button:enabled:is(:hover, :active) { color: var(--ticket-accent); background: var(--ticket-tint); }
+.ticket-filter-note { margin-bottom: 9px; font-size: 13px; color: var(--ticket-quiet); }
 .ticket-tabs button { position: relative; min-height: 46px; color: var(--ticket-quiet); font-size: 14px; font-weight: 550; }
 .ticket-tabs button[aria-pressed=true] { color: var(--ticket-accent); }
 .ticket-tabs button::after {
@@ -58,6 +72,7 @@
 .ticket-summary ul { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 .ticket-summary li { font-size: 12px; padding: 3px 9px; border-radius: 8px; background: var(--ticket-chip); border: 1px solid var(--ticket-stroke); }
 .ticket-answers { margin-top: 26px; }
+.ticket-answers:first-child { margin-top: 0; }
 .ticket-answers h3 { font: 650 18px/1.35 var(--k-display); letter-spacing: -.025em; margin-bottom: 6px; }
 .ticket-answers dl > div { padding-block: 15px; border-bottom: 1px solid var(--ticket-line); }
 .ticket-answers dl > div:last-child { border: none; }
@@ -121,6 +136,7 @@
 }
 @media (max-width: 959.98px) {
   .ticket-close { width: 44px; }
+  .ticket-steps button { width: 44px; height: 44px; }
   .ticket-state { min-height: 44px; }
   .ticket-input textarea { font-size: 16px; }
 }
@@ -132,7 +148,9 @@
   .ticket-heading { margin: 2px 0; gap: 0 8px; }
   .ticket-heading h2 { font-size: 22px; }
   .ticket-heading h2 button { min-height: 32px; }
-  .ticket-tabs { margin-top: 5px; }
+  .ticket-toolbar { margin-top: 5px; }
+  .ticket-toolbar:has(.ticket-steps) .ticket-tabs { gap: 16px; }
+  .ticket-steps { font-size: 12px; gap: 0; margin-right: -10px; }
   .ticket-view { padding-block: 16px 22px; }
   .ticket-summary { padding: 14px; }
   .ticket-controls { padding-block: 12px; }
@@ -141,14 +159,22 @@
   .ticket-actions button:only-child { flex-grow: 0; padding-inline: 18px; }
   .ticket-compose .ticket-ask { margin: 0; }
 }
+@media (max-width: 413px) {
+  .ticket-toolbar:has(.ticket-steps) .ticket-tabs svg { display: none; }
+}
 @media (max-width: 359.98px) {
+  .ticket-toolbar:has(.ticket-steps) .ticket-tabs { gap: 12px; }
+  .ticket-toolbar:has(.ticket-steps) .ticket-tabs button { font-size: 13px; gap: 4px; }
+  .ticket-steps { font-size: 11px; }
   .ticket-topline { flex-wrap: wrap; }
   .ticket-kind { max-width: calc(100% - 56px); }
   .ticket-month { border: 0; padding-left: 0; order: 2; width: 100%; margin-top: -10px; }
 }
 @media (max-height: 575px) {
   .ticket-frame { overflow: auto; }
-  .ticket-scroll { flex: 1 0 auto; overflow: visible; }
+  /* The frame becomes the only scroller here. Override the generic
+     drawer body's fixed basis so the composer follows the entire report. */
+  .ticket-frame > .ticket-scroll { flex: 1 0 auto; overflow: visible; }
 }
 @keyframes ticket-arrive { from { opacity: 0; transform: translate3d(26px,0,0) scale(.99); } }
 @keyframes ticket-shade { from { opacity: 0; } }

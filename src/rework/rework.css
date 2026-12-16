@@ -1,100 +1,16 @@
-/* DASHBOARD-REWORK.md §7 — the pulse, used ONCE (Territory Board header) plus
-   a gentle breathe on awaiting-submission dots. CSS-only, reduced-motion safe. */
-
-@keyframes cadence-pulse-ring {
-  0%   { transform: scale(0.6); opacity: 0.65; }
-  80%  { transform: scale(2.4); opacity: 0; }
-  100% { transform: scale(2.4); opacity: 0; }
-}
-
-@keyframes cadence-breathe {
-  0%, 100% { opacity: 0.45; }
-  50%      { opacity: 1; }
-}
-
-.cadence-pulse-dot { position: relative; }
-.cadence-pulse-dot::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border-radius: 9999px;
-  border: 1.5px solid currentColor;
-  animation: cadence-pulse-ring 3.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
-  pointer-events: none;
-}
-
-.cadence-breathe { animation: cadence-breathe 2.8s ease-in-out infinite; }
-
-@media (prefers-reduced-motion: reduce) {
-  .cadence-pulse-dot::after { animation: none; opacity: 0; }
-  .cadence-breathe { animation: none; }
-}
-/* The same rows appear in the review queue, personal history and profiles.
-   Use the row's available space, including when the territory panel is beside it. */
-.k-queue-row { flex-wrap: wrap; }
-.k-queue-row > div:nth-child(2) { flex-basis: min(235px, 65%); }
-.k-queue-row p.truncate { white-space: normal; overflow-wrap: anywhere; }
-.k-queue-row > div:last-child { margin-left: auto; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; }
-.k-queue-row > div:last-child > span:first-child { display: flex; flex-wrap: wrap; gap: 5px; }
-.k-queue-row > div:last-child > span:first-child:empty { display: none; }
-.k-queue-tabs > button, .k-direct { min-height: 36px; white-space: nowrap; font-weight: 500; }
-.k-queue-tabs { flex-wrap: wrap; }
-.k-queue-tabs > button { flex: 1 0 auto; justify-content: center; }
-.k-personal { border-color: color-mix(in srgb, var(--k-accent) 28%, var(--k-border)) !important; }
-.k-manager { margin-inline: auto; max-width: 840px; }
-.k-month {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  padding: clamp(20px, 3vw, 36px);
-}
-.k-month::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: radial-gradient(ellipse at right top, color-mix(in srgb, var(--k-accent) 12%, transparent), transparent 76%);
-}
-.k-manager h2 {
-  font-size: clamp(21px, 2.4vw, 30px);
-  letter-spacing: -.04em;
-  line-height: 1.18;
-  text-wrap: balance;
-}
-.k-manager h2 + p { max-width: 52ch; line-height: 1.55; margin-top: 10px; font-size: 14px; }
-.k-month > p { font-weight: 600; margin-bottom: 12px; }
-.k-month > div:last-child { gap: 8px; }
-.k-month button { min-height: 44px; justify-content: center; font-weight: 600; }
-.k-manager .k-direct { font-size: 13px; padding-inline: 14px; }
-.k-review-queue { scroll-margin-top: 84px; }
-.k-jump { display: none; }
-.k-review-queue:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 3px; }
-.k-month-action {
-  background: var(--k-accent) !important;
-  border-color: transparent !important;
-  color: var(--k-panel) !important;
-}
-.k-month button:hover { filter: brightness(.94); }
-.k-manager h3, .k-personal h3 { font: 600 16px/1.35 var(--k-display); letter-spacing: -.02em; }
-@media (max-width: 959.98px) {
-  .k-jump { display: inline-flex; gap: 6px; align-items: center; align-self: start; min-height: 44px; font-size: 14px; font-weight: 600; }
-  .k-jump svg { transform: rotate(90deg); }
-  .k-queue-row > div:last-child { flex-wrap: wrap; }
-  .k-direct, .k-queue-tabs > button, .k-personal button, .k-territories button { min-height: 44px; }
-  .k-territories button[aria-label] { min-width: 44px; justify-content: center; }
-  .k-queue-tabs { width: 100%; gap: 6px; }
-  .k-queue-tabs > button { font-size: 12px; padding-inline: 10px; }
-  .k-month-action { width: 100%; }
-  .k-manager .k-direct { flex: 1 0 auto; padding-inline: 9px; }
-}
+/* Territory profile history */
+.k-profile-row { flex-wrap: wrap; }
+.k-profile-row > div:nth-child(2) { flex-basis: min(235px, 65%); }
+.k-profile-row p.truncate { white-space: normal; overflow-wrap: anywhere; }
+.k-profile-row > div:last-child { margin-left: auto; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; }
+.k-profile-row > div:last-child > span:first-child { display: flex; flex-wrap: wrap; gap: 5px; }
+.k-profile-row > div:last-child > span:first-child:empty { display: none; }
 @media (max-width: 599.98px) {
-  .k-queue-tabs > button { justify-content: space-between; flex-basis: 100%; }
-  .k-queue-tabs > button > span { margin-left: auto; }
-  .k-queue-row { align-items: flex-start; row-gap: 6px; }
-  .k-queue-row > div:nth-child(2) { flex-basis: calc(100% - 52px); }
-  .k-queue-row > div:last-child { justify-content: flex-start; margin: 0 0 0 42px; flex-shrink: 1; }
-  .k-queue-row > div:last-child > span:first-child > span { font-size: 11px; }
-  .k-queue-row p + p { margin-top: 3px; }
-  .k-queue-row { padding-block: 13px; }
-  .k-queue-row + .k-queue-row { border-top-color: var(--k-border) !important; border-radius: 0; }
+  .k-profile-row { align-items: flex-start; row-gap: 6px; }
+  .k-profile-row > div:nth-child(2) { flex-basis: calc(100% - 52px); }
+  .k-profile-row > div:last-child { justify-content: flex-start; margin: 0 0 0 42px; flex-shrink: 1; }
+  .k-profile-row > div:last-child > span:first-child > span { font-size: 11px; }
+  .k-profile-row p + p { margin-top: 3px; }
+  .k-profile-row { padding-block: 13px; }
+  .k-profile-row + .k-profile-row { border-top-color: var(--k-border) !important; border-radius: 0; }
 }

@@ -2,6 +2,7 @@
 // Run from project root. Compile the real event handlers and template with
 // in-memory data, parameter stubs and an SMTP double. No Firebase connections.
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -62,6 +63,7 @@ const definition = (key, opts) => ({
   },
 });
 const mail = readModule('functions/src/mail.ts', {
+  'node:crypto': { randomUUID },
   'firebase-functions/params': { defineString: definition, defineSecret: definition },
   'firebase-functions/logger': logger,
   'nodemailer': { createTransport: () => ({ sendMail: async msg => { messages.push(msg); } }) },
@@ -99,13 +101,32 @@ function check(what, value) {
 const only = who => messages.length === 1 && messages[0].to.length === 1 && messages[0].to[0] === who;
 const timeline = () => messages[0].text.includes('https://hrcadence.fullsteamstaffing.ai/#/submissions?submission=fixture&tab=timeline');
 
+// Open consecutive notifications in the same inbox. Only the single-play
+// animation changes URL. Neither the PNG fallback nor the CTA gets a key.
+function masthead(message, variant) {
+  const images = [...message.html.matchAll(/<img src="([^"]+)"/g)].map(m => m[1]);
+  const base = 'https://hrcadence.fullsteamstaffing.ai/email/kalends-' + variant;
+  check(variant + ' static Outlook fallback', images.includes(base + '.png'));
+  const gif = images.find(url => url.startsWith(base + '.gif?'));
+  check(variant + ' anonymous animation key',
+    gif && /^\?play=[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(new URL(gif).search));
+  check(variant + ' animation key limited to GIF',
+    !message.html.replace(gif, '').includes('?play=') && !message.text.includes('?play='));
+  return gif;
+}
+
 await fire(null, draft);
 check('test inbox with truthful receipt', only(testers) && updates[0].notes.content.includes('redirected'));
+const firstAnimation = masthead(messages[0], 'standard');
+await fire(null, { ...draft, type: 'mid_month' });
+check('second standard message has independent playback',
+  only(testers) && masthead(messages[0], 'standard') !== firstAnimation);
 override = '';
 await fire(null, draft);
 check('sole reviewer filed, route to an independent admin', only(admin));
 await fire(null, { ...draft, type: 'urgent_flag' });
 check('urgent flag excludes the filer', only(admin));
+const firstUrgent = masthead(messages[0], 'urgent');
 await fire(null, { ...draft, imported: true });
 check('silent import', !messages.length && !updates.length);
 const follow = { ...draft, status: 'follow_up', notes: [
@@ -120,6 +141,7 @@ await fire(follow, echoed);
 check('no notification loop', !messages.length);
 await fire(echoed, { ...echoed, urgent: true });
 check('AI urgency survives email echo and uses independent reviewer', only(admin));
+check('second urgent message has independent playback', masthead(messages[0], 'urgent') !== firstUrgent);
 const answer = { author: 'Renamed', bySubmitter: true, content: 'Friday', eventType: 'note' };
 const reply = { ...echoed, notes: [...echoed.notes, answer] };
 await fire(echoed, reply);

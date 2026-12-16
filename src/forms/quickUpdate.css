@@ -1,0 +1,131 @@
+/* The two short reports share the monthly dialog's workspace surfaces. */
+.mf-setup button:has(.qu-open) { padding-right: 36px; }
+.mf-setup .qu-open { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); color: var(--k-muted); }
+.qu.k-dialog {
+  --pad: clamp(20px, 3vw, 32px);
+  width: min(648px, calc(100vw - 40px));
+  max-height: calc(100dvh - 40px);
+  color: var(--kw-ink);
+  background: var(--kw-surface);
+  border: 1px solid var(--qu-line);
+  box-shadow: var(--qu-shadow);
+  border-radius: 21px;
+  font: 14px/1.48 Inter, sans-serif;
+  overflow: hidden;
+}
+.qu.k-dialog::backdrop, .qu dialog::backdrop {
+  background: color-mix(in srgb, var(--kw-canvas) 52%, transparent);
+  backdrop-filter: blur(8px);
+}
+.qu-frame {
+  display: flex; flex-direction: column; max-height: min(850px, calc(100dvh - 42px));
+  overflow: auto; overscroll-behavior: contain;
+}
+.qu-frame :is(.qu-tools, button, h2, .qu-context, .qu-locked, .qu-select, footer, .qu-added, #qu-email) {
+  display: flex; align-items: center; gap: 8px;
+}
+.qu-frame button {
+  font-weight: 550; justify-content: center; border-radius: 10px;
+  min-height: 38px; cursor: pointer;
+}
+.qu-frame svg { flex: none; }
+.qu-frame button:disabled { cursor: default; opacity: .6; }
+.qu .qu-tools { flex: none; padding: 20px var(--pad) 6px; color: var(--k-muted); }
+.qu .qu-tools h2 { margin-right: auto; color: var(--kw-ink); }
+.qu .qu-change { font-size: 13px; padding: 0 8px; gap: 6px; }
+.qu .qu-tools button[aria-label=Close] { width: 38px; margin-right: -8px; }
+.qu .qu-tools button:only-child { margin-left: auto; }
+.qu .qu-scroll { overflow: auto; min-height: 105px; overscroll-behavior: contain; padding: 0 var(--pad); }
+.qu-frame h2 { font: 650 26px/1.2 var(--k-display); letter-spacing: -.04em; text-wrap: balance; }
+.qu-frame h2 svg { color: var(--km-danger); }
+.qu .qu-context { margin: 12px 0 20px; flex-wrap: wrap; gap: 6px 16px; color: var(--k-muted); font-size: 13px; }
+.qu .qu-locked { min-height: 32px; min-width: 0; }
+.qu .qu-select { max-width: 100%; position: relative; }
+.qu .qu-select svg { position: absolute; pointer-events: none; right: 10px; color: var(--k-muted); }
+.qu .qu-month svg:first-child { left: 10px; right: auto; }
+.qu .qu-select select {
+  width: 100%; min-width: 0; appearance: none; cursor: pointer;
+  background: var(--kw-surface); color: var(--kw-ink); font-size: 13px;
+  border: 1px solid var(--kw-line); border-radius: 10px; padding: 6px 30px 6px 11px;
+}
+.qu .qu-month select { padding-left: 32px; }
+.qu .qu-fields { margin: 0 0 14px; padding: 0; border: 0; }
+.qu .qu-fields legend { width: 100%; color: var(--k-muted); padding: 0 0 16px; }
+.qu-topic, .qu-urgent { border-top: 1px solid var(--k-border); }
+.qu .qu-topic-toggle {
+  width: 100%; min-height: 52px; text-align: left; justify-content: flex-start;
+  font-size: 15px; font-weight: 540; letter-spacing: -.01em;
+}
+.qu .qu-topic-toggle > span:first-child { flex: 1; }
+.qu .qu-topic-toggle > svg { color: var(--k-muted); margin-right: 4px; }
+.qu .qu-topic-toggle[aria-expanded=true], .qu .qu-topic-toggle[aria-expanded=true] > svg { color: var(--kw-accent); }
+.qu .qu-added { gap: 4px; font-size: 12px; color: var(--qu-success); }
+.qu .qu-editor { padding-bottom: 18px; }
+.qu .qu-urgent { padding-top: 20px; }
+.qu .qu-urgent + .qu-urgent { border: none; padding-top: 3px; }
+.qu .qu-urgent label { font-size: 16px; color: var(--kw-ink); font-weight: 580; letter-spacing: -.015em; }
+.qu .qu-urgent label > span { letter-spacing: 0; font-size: 13px; font-weight: 420; color: var(--k-muted); }
+.qu .qu-topic label, .qu .qu-editor p { display: block; color: var(--k-muted); font-size: 14px; }
+.qu .qu-editor textarea {
+  margin-top: 8px; padding: 12px 14px; display: block; width: 100%;
+  resize: vertical; min-height: 64px; max-height: 42dvh; background: var(--kw-canvas);
+  border: 1px solid var(--qu-line); color: var(--kw-ink); border-radius: 11px;
+  line-height: 1.55; font-size: 15px; scroll-margin-block: 18px;
+}
+.qu .qu-editor textarea:focus { outline: 2px solid var(--k-accent); outline-offset: 1px; }
+.qu .qu-editor textarea::placeholder { color: var(--k-muted); }
+.qu :is(select,textarea)[aria-invalid=true] { border-color: var(--km-danger); }
+.qu .qu-editor #qu-email {
+  display: flex; align-items: flex-start; color: var(--k-muted); font-size: 13px; margin-block: 6px 12px;
+}
+.qu #qu-email svg { margin-top: 2px; }
+.qu .qu-limit { display: block; margin-top: 6px; font-size: 12px; color: var(--k-muted); text-align: right; }
+.qu #qu-error, .qu .qu-wait { color: var(--km-danger); font-size: 13px; padding: 8px var(--pad); flex: none; }
+.qu .qu-wait { color: var(--k-muted); }
+.qu .qu-frame footer {
+  flex: none; padding: 16px var(--pad) 20px; color: var(--k-muted); border-top: 1px solid var(--k-border);
+}
+.qu .qu-frame footer > span { font-size: 12px; }
+.qu .qu-frame footer button, .qu .qu-send { padding: 0 14px; min-height: 43px; }
+.qu .qu-frame footer button:first-child { margin: 0 auto 0 -10px; }
+.qu-frame .qu-send { font-weight: 640; background: var(--km-cta); color: var(--km-cta-ink); }
+.qu .qu-receipt { display: grid; justify-items: center; text-align: center; gap: 14px; padding: 6px var(--pad) 46px; }
+.qu-receipt > svg { color: var(--qu-success); }
+.qu-receipt p { max-width: 42ch; color: var(--k-muted); }
+.qu-receipt .qu-send { min-width: 96px; margin-top: 8px; }
+@media (hover: hover) {
+  .qu .qu-topic-toggle:hover:not(:disabled), .qu .qu-topic-toggle:hover:not(:disabled) > svg { color: var(--kw-accent); }
+  .qu .qu-tools button:not(:disabled):hover, .qu footer button:first-child:not(:disabled):hover { background: var(--k-hover); color: var(--kw-ink); }
+  .qu .qu-send:not(:disabled):hover { filter: brightness(.95); }
+  .qu .qu-select select:hover { border-color: var(--k-muted); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .qu-topic .qu-editor:not([hidden]), .qu-receipt { animation: qu-enter .16s ease-out both; }
+  @keyframes qu-enter { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+}
+@media (max-width: 599.98px) {
+  .qu.k-dialog { --pad: 18px; width: 100%; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  .qu-frame { height: 100dvh; max-height: 100dvh; padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom); }
+  .qu .qu-tools { padding-block: 10px 4px; gap: 2px; }
+  .qu-frame h2 { font-size: 24px; }
+  .qu .qu-tools button, .qu .qu-frame footer button, .qu .qu-select select, .qu .qu-send { min-height: 44px; }
+  .qu .qu-tools button { width: 44px; flex: none; }
+  .qu .qu-change span { display: none; }
+  .qu .qu-scroll { flex: auto; }
+  .qu .qu-context { margin-block: 8px 16px; gap: 6px 12px; }
+  .qu .qu-select select, .qu .qu-editor textarea { font-size: 16px; }
+  .qu .qu-frame footer { gap: 6px; padding-block: 12px 14px; }
+  .qu .qu-receipt { margin: auto; }
+}
+@media (max-width: 359px) {
+  .qu.k-dialog { --pad: 14px; }
+  .qu-frame h2 { font-size: 21px; }
+  .qu .qu-frame footer button { padding-inline: 10px; }
+  .qu .qu-frame footer .qu-send svg { display: none; }
+}
+@media (max-height: 520px) {
+  .qu.k-dialog { max-height: 100dvh; }
+  .qu-frame { max-height: calc(100dvh - 2px); }
+  .qu .qu-tools, .qu .qu-frame footer { padding-block: 4px; }
+  .qu .qu-receipt { padding-bottom: 20px; }
+}

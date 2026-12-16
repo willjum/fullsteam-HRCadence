@@ -1,3 +1,4 @@
+import AccessDirectory, { ROLE_LABELS } from "./AccessDirectory";
 import { useState } from "react";
 import { useAuth } from "../../lib/auth";
 import { useTheme } from "../../theme/ThemeContext";
@@ -7,13 +8,6 @@ import type { AppUser } from "../../types/models";
 import { Plus, Sparkles, Trash2, X } from "lucide-react";
 
 const ROLES: Role[] = ["admin", "executive", "hr", "submitter"];
-
-const ROLE_LABELS: Record<Role, string> = {
-  admin: "Admin",
-  executive: "Executive",
-  hr: "HR Reviewer",
-  submitter: "Submitter",
-};
 
 function RoleBadge({ role }: { role: Role }) {
   const { theme } = useTheme();
@@ -43,7 +37,7 @@ function RoleBadge({ role }: { role: Role }) {
   );
 }
 
-function TerritoryEditor({ user }: { user: AppUser }) {
+function TerritoryEditor({ user, save }: { user: AppUser; save: (patch: Partial<AppUser>) => void }) {
   const { theme } = useTheme();
 
   if (user.role === "admin" || user.role === "executive") {
@@ -57,8 +51,9 @@ function TerritoryEditor({ user }: { user: AppUser }) {
   if (user.role === "submitter") {
     return (
       <select
+        aria-label={`Reporting territory for ${user.displayName}`}
         value={user.ownTerritory ?? ""}
-        onChange={(e) => updateUser(user.email, { ownTerritory: e.target.value })}
+        onChange={(e) => save({ ownTerritory: e.target.value })}
         className="text-sm rounded-lg px-2 py-1.5"
         style={{
           background: theme.selectBg,
@@ -92,7 +87,7 @@ function TerritoryEditor({ user }: { user: AppUser }) {
           <button
             aria-label={`Remove ${t}`}
             onClick={() =>
-              updateUser(user.email, {
+              save({
                 territories: user.territories.filter((x) => x !== t),
               })
             }
@@ -105,10 +100,11 @@ function TerritoryEditor({ user }: { user: AppUser }) {
       ))}
       {remaining.length > 0 && (
         <select
+          aria-label={`Assign review territory to ${user.displayName}`}
           value=""
           onChange={(e) => {
             if (e.target.value)
-              updateUser(user.email, {
+              save({
                 territories: [...user.territories, e.target.value],
               });
           }}
@@ -129,12 +125,16 @@ function TerritoryEditor({ user }: { user: AppUser }) {
   );
 }
 
-function AddUserForm({ onDone }: { onDone: () => void }) {
+function AddUserForm({ onDone, users }: { onDone: () => void; users: AppUser[] }) {
   const { theme } = useTheme();
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>("submitter");
   const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState("");
+  const address = email.trim().toLowerCase();
+  // An upsert of a listed email would overwrite its role and review assignments.
+  const duplicate = users.some(user => user.email.toLowerCase() === address);
 
   const inputStyle = {
     background: theme.searchBg,
@@ -143,17 +143,17 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
   };
 
   const save = async () => {
-    if (!email.includes("@") || !name.trim()) return;
+    if (!address.includes("@") || !name.trim() || duplicate || saving) return;
     setSaving(true);
-    await upsertUser({
-      email: email.trim().toLowerCase(),
-      displayName: name.trim(),
-      role,
-      territories: [],
-      active: true,
-    });
-    setSaving(false);
-    onDone();
+    setProblem("");
+    try {
+      await upsertUser({ email: address, displayName: name.trim(), role, territories: [], active: true });
+      onDone();
+    } catch {
+      setProblem("Couldn’t add this user. Check the email and try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -162,6 +162,7 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
       style={{ background: theme.tableHeaderBg, border: `1px solid ${theme.panelBorder}` }}
     >
       <input
+        aria-label="Full name"
         placeholder="Full name"
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -169,13 +170,15 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
         style={inputStyle}
       />
       <input
-        placeholder="work email"
+        aria-label="Work email"
+        placeholder="Work email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         className="text-sm rounded-lg px-3 py-2 flex-1 min-w-52"
         style={inputStyle}
       />
       <select
+        aria-label="New user role"
         value={role}
         onChange={(e) => setRole(e.target.value as Role)}
         className="text-sm rounded-lg px-2 py-2"
@@ -191,7 +194,7 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
       </select>
       <button
         onClick={save}
-        disabled={saving}
+        disabled={saving || duplicate}
         className="text-sm rounded-lg px-4 py-2 font-medium cursor-pointer"
         style={{
           background: theme.ctaBg,
@@ -208,8 +211,88 @@ function AddUserForm({ onDone }: { onDone: () => void }) {
       >
         Cancel
       </button>
+      {(duplicate && !saving || problem) && <p role="alert" className="w-full text-sm" style={{ color: theme.urgentAlertText }}>
+        {duplicate ? "This account already exists. Find it in Users to check its role." : problem}
+      </p>}
     </div>
   );
+}
+
+// Both layouts use the same account controls and self-protection.
+function UserControls({ user: u, self: isSelf, onFailure }: { user: AppUser; self: boolean; onFailure: () => void }) {
+  const { theme } = useTheme();
+  const save = (patch: Partial<AppUser>) => updateUser(u.email, patch).catch(onFailure);
+  return <>
+    <div className="w-36">
+      {isSelf ? (
+        <RoleBadge role={u.role} />
+      ) : (
+        <select
+          aria-label={`Role for ${u.displayName}`}
+          value={u.role}
+          onChange={(e) => save({ role: e.target.value as Role })}
+          className="text-sm rounded-lg px-2 py-1.5 cursor-pointer"
+          style={{
+            background: theme.selectBg,
+            border: `1px solid ${theme.selectBorder}`,
+            color: theme.selectColor,
+          }}
+        >
+          {ROLES.map((r) => (
+            <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+          ))}
+        </select>
+      )}
+    </div>
+
+    <div className="flex-1 min-w-0 basis-56">
+      <TerritoryEditor user={u} save={save} />
+    </div>
+
+    <button
+      aria-pressed={!!u.dashboardRework}
+      title="New-dashboard preview (feature flag)"
+      aria-label={`Toggle dashboard preview for ${u.displayName}`}
+      onClick={() =>
+        save({ dashboardRework: !u.dashboardRework })
+      }
+      className="flex items-center gap-1.5 text-xs rounded-full px-2.5 py-1 cursor-pointer shrink-0"
+      style={
+        u.dashboardRework
+          ? {
+              background: theme.brandAccentBg,
+              border: `1px solid ${theme.brandAccentBorder}`,
+              color: theme.brandAccentText,
+            }
+          : {
+              background: theme.filterBtnBg,
+              border: `1px solid ${theme.filterBtnBorder}`,
+              color: theme.filterBtnText,
+            }
+      }
+    >
+      <Sparkles size={11} />
+      {u.dashboardRework ? "Preview on" : "Preview off"}
+    </button>
+
+    {!isSelf && (
+      <button
+        aria-label={`Remove ${u.displayName}`}
+        onClick={() => {
+          if (confirm(`Remove ${u.displayName}? They'll lose all access.`))
+            removeUser(u.email).catch(onFailure);
+        }}
+        className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
+        style={{
+          background: theme.rejectBtnBg,
+          border: `1px solid ${theme.rejectBtnBorder}`,
+          color: theme.rejectBtnColor,
+        }}
+      >
+        <Trash2 size={14} />
+      </button>
+    )}
+  </>;
 }
 
 export default function UsersTab() {
@@ -222,6 +305,10 @@ export default function UsersTab() {
     return <p className="text-sm p-4" style={{ color: theme.emptySub }}>Loading users…</p>;
   if (error)
     return <p className="text-sm p-4" style={{ color: theme.urgentAlertText }}>Couldn't load users: {error}</p>;
+
+  if (appUser?.dashboardRework) {
+    return <AccessDirectory users={users} me={appUser} Controls={UserControls} AddForm={AddUserForm} />;
+  }
 
   return (
     <div
@@ -250,7 +337,7 @@ export default function UsersTab() {
       </div>
 
       <div className="p-5">
-        {adding && <AddUserForm onDone={() => setAdding(false)} />}
+        {adding && <AddUserForm users={users} onDone={() => setAdding(false)} />}
 
         <div className="flex flex-col">
           {users.map((u) => {
@@ -282,73 +369,7 @@ export default function UsersTab() {
                   </div>
                 </div>
 
-                <div className="w-36">
-                  {isSelf ? (
-                    <RoleBadge role={u.role} />
-                  ) : (
-                    <select
-                      value={u.role}
-                      onChange={(e) => updateUser(u.email, { role: e.target.value as Role })}
-                      className="text-sm rounded-lg px-2 py-1.5 cursor-pointer"
-                      style={{
-                        background: theme.selectBg,
-                        border: `1px solid ${theme.selectBorder}`,
-                        color: theme.selectColor,
-                      }}
-                    >
-                      {ROLES.map((r) => (
-                        <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-
-                <div className="flex-1 min-w-0 basis-56">
-                  <TerritoryEditor user={u} />
-                </div>
-
-                <button
-                  title="New-dashboard preview (feature flag)"
-                  aria-label={`Toggle dashboard preview for ${u.displayName}`}
-                  onClick={() =>
-                    updateUser(u.email, { dashboardRework: !u.dashboardRework })
-                  }
-                  className="flex items-center gap-1.5 text-xs rounded-full px-2.5 py-1 cursor-pointer shrink-0"
-                  style={
-                    u.dashboardRework
-                      ? {
-                          background: theme.brandAccentBg,
-                          border: `1px solid ${theme.brandAccentBorder}`,
-                          color: theme.brandAccentText,
-                        }
-                      : {
-                          background: theme.filterBtnBg,
-                          border: `1px solid ${theme.filterBtnBorder}`,
-                          color: theme.filterBtnText,
-                        }
-                  }
-                >
-                  <Sparkles size={11} />
-                  {u.dashboardRework ? "Preview on" : "Preview off"}
-                </button>
-
-                {!isSelf && (
-                  <button
-                    aria-label={`Remove ${u.displayName}`}
-                    onClick={() => {
-                      if (confirm(`Remove ${u.displayName}? They'll lose all access.`))
-                        removeUser(u.email);
-                    }}
-                    className="w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer shrink-0"
-                    style={{
-                      background: theme.rejectBtnBg,
-                      border: `1px solid ${theme.rejectBtnBorder}`,
-                      color: theme.rejectBtnColor,
-                    }}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                )}
+                <UserControls user={u} self={isSelf} onFailure={() => alert("Couldn’t save this account change. Please try again.")} />
               </div>
             );
           })}

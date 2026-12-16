@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useViewState } from "../../lib/workspace";
 import { useAuth } from "../../lib/auth";
 import { useTheme } from "../../theme/ThemeContext";
 import { FLAG_LABELS, TERRITORIES } from "../../lib/constants";
@@ -6,6 +7,7 @@ import { monthLabel, useReportedTerritories, useSubmissions } from "../../lib/su
 import { currentReportingMonth } from "../../forms/registry";
 import type { Submission } from "../../types/models";
 import StatCard from "../ui/StatCard";
+import AnalyticsWorkspace from "./AnalyticsWorkspace";
 import { AlertTriangle, CalendarClock, CheckCircle2, Inbox, Map as MapIcon, Send } from "lucide-react";
 
 const FLAG_KEYS = Object.keys(FLAG_LABELS);
@@ -28,10 +30,21 @@ function Panel({ title, sub, children }: { title: string; sub?: string; children
 
 
 export default function AnalyticsPage() {
+  const { appUser } = useAuth();
+  if (!appUser) return null;
+  if (appUser.dashboardRework) {
+    if (appUser.role === "submitter") return null;
+    const scope = JSON.stringify([appUser.email, appUser.role, appUser.territories, appUser.ownTerritory]);
+    return <AnalyticsWorkspace key={scope} me={appUser} />;
+  }
+  return <ClassicAnalytics />;
+}
+
+function ClassicAnalytics() {
   const { theme } = useTheme();
   const { appUser } = useAuth();
   const { submissions, loading, error } = useSubmissions(appUser);
-  const [month, setMonth] = useState(currentReportingMonth());
+  const [month, setMonth] = useViewState("analyticsMonth", currentReportingMonth());
 
   // Territories in MY scope (denominator for Active X/Y + heatmap rows).
   const scopeTerritories = useMemo(() => {

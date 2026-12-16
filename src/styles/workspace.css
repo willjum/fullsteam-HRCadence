@@ -1,0 +1,262 @@
+/* Preview desktop shell. The mobile navigation and Classic use kalends.css. */
+.kw { --kw-height: 76px; --kw-ease: cubic-bezier(.2,.7,.25,1); }
+.kw .k-header {
+  min-height: var(--kw-height);
+  gap: 14px;
+  background: var(--kw-canvas);
+  backdrop-filter: blur(12px);
+  transition: backdrop-filter .18s, box-shadow .18s;
+}
+.kw[data-raised] .k-header {
+  backdrop-filter: blur(28px) saturate(125%);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--kw-canvas) 26%, transparent);
+}
+.kw .k-heading { font-size: 25px; letter-spacing: -.045em; white-space: nowrap; }
+.kw .k-search { border-radius: 11px; max-width: 336px; }
+.kw .k-search input { font-size: 14px; }
+.kw .k-search kbd { letter-spacing: .02em; font-size: 12px; }
+.kw .k-search .k-icon { width: 38px; }
+.kw .k-new {
+  border-radius: 11px;
+  min-height: 42px;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 560;
+  transition: background-color .15s, border-color .15s, transform .15s;
+}
+.kw .k-new[data-primary="false"] { background: var(--kw-surface); border-color: var(--kw-line); }
+.kw .k-new[data-primary="false"] svg { color: var(--kw-accent); }
+.kw .k-new[data-primary="false"]:hover { background: var(--k-hover); border-color: var(--k-muted); }
+.kw .k-new:active { transform: scale(.98); }
+.kw-path { display: inline-flex; gap: 12px; align-items: center; color: var(--k-muted); }
+.kw-path button { font-size: 15px; min-height: 40px; font-weight: 520; border-radius: 6px; }
+.kw-path button:hover { color: var(--kw-accent); }
+.kw-rail.k-rail {
+  width: 246px;
+  overflow: visible;
+  padding: 0;
+  gap: 0;
+  z-index: 15;
+  border-right: 1px solid var(--k-border);
+  transition: width .2s var(--kw-ease);
+}
+/* The glass is a sibling of the content. This keeps fixed tips and shortcuts
+   attached to the viewport even when the navigation itself needs to scroll. */
+.kw-rail::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--kw-rail) 94%, transparent);
+  backdrop-filter: blur(24px);
+  pointer-events: none;
+  z-index: -1;
+}
+.kw-rail[data-collapsed="true"] { width: 76px; }
+.kw-rail .k-brand-row {
+  flex: none;
+  margin-bottom: 0;
+  height: var(--kw-height);
+  padding-inline: 24px 12px;
+  overflow: hidden;
+}
+.kw-rail .k-brand-row img { max-width: none; }
+.kw-rail .kw-fold { color: var(--k-muted); }
+.kw-rail[data-collapsed="true"] .kw-fold {
+  min-height: 34px;
+}
+.kw-rail[data-collapsed="true"] .k-brand-row {
+  flex-direction: column;
+  height: 103px;
+  padding: 22px 0 0;
+  gap: 15px;
+}
+.kw-rail .kw-fold:hover { color: inherit; }
+.kw-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 14px;
+}
+.kw-rail nav {
+  position: relative;
+  display: grid;
+  gap: 26px;
+}
+.kw-rail nav:where(:has([aria-current]))::after {
+  content: "";
+  position: absolute;
+  width: 3px;
+  height: 18px;
+  border-radius: 6px;
+  background: var(--k-accent);
+  top: 13px;
+  left: 0;
+  transform: translateY(var(--kw-current, 0px));
+  transition: transform .2s var(--kw-ease);
+  pointer-events: none;
+}
+.kw-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; min-width: 0; }
+.kw-group .k-nav-label {
+  color: var(--k-muted);
+  padding: 0 13px;
+  white-space: nowrap;
+  height: 23px;
+  font-weight: 590;
+  line-height: 17px;
+  font-size: 11px;
+  letter-spacing: .1em;
+}
+.kw-item {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+  color: var(--k-muted);
+  border-radius: 11px;
+  transition: background .16s, color .16s;
+}
+.kw-link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  padding-inline: 13px 4px;
+  border-radius: inherit;
+  height: 44px;
+  font-size: 14.5px;
+  font-weight: 510;
+  min-width: 0;
+  white-space: nowrap;
+}
+.kw-link svg, .kw-user-trigger svg { flex: none; }
+.kw-item:hover { color: var(--kw-selected); background: var(--k-hover); }
+.kw-item:has([aria-current]) { background: var(--kw-active); color: var(--kw-selected); }
+.kw-link[aria-current] { font-weight: 610; }
+.kw-rail[data-collapsed="true"] .kw-link { justify-content: center; padding-inline: 0; width: 100%; flex: auto; }
+.kw-rail[data-collapsed="true"] .kw-item { flex-direction: column; gap: 3px; background: none; color: var(--k-muted); }
+.kw-rail[data-collapsed="true"] .kw-link:hover { background: var(--k-hover); }
+.kw-rail[data-collapsed="true"] .kw-link[aria-current] { color: var(--kw-selected); background: var(--kw-active); }
+.kw-rail[data-collapsed="true"] :is(.kw-link span,.kw-identity,.kw-user-trigger > svg) { display: none; }
+.kw-rail[data-collapsed="true"] .k-nav-label { visibility: hidden; overflow: hidden; padding: 0; }
+.kw-rail[data-collapsed="true"] .kw-group:not(:first-child) .k-nav-label {
+  visibility: visible;
+  color: transparent;
+  border-top: 1px solid var(--k-border);
+}
+.kw-rail[data-collapsed="true"] .kw-group:first-child .k-nav-label { display: none; }
+.kw-shortcuts { padding-right: 5px; }
+.kw-shortcut-trigger {
+  padding-inline: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  gap: 3px;
+  color: inherit;
+  border-radius: 8px;
+}
+.kw-shortcut-trigger span {
+  padding-inline: 6px;
+  min-width: 22px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+  background: var(--kw-pill);
+  font-variant-numeric: tabular-nums;
+}
+.kw-shortcut-trigger:is(:hover,[aria-expanded="true"]) { background: var(--k-panel); color: var(--kw-selected); }
+.kw-rail[data-collapsed="true"] .kw-shortcuts { padding: 0; width: 100%; }
+.kw-rail[data-collapsed="true"] .kw-shortcut-trigger { width: 100%; min-height: 42px; }
+.kw-popover, .kw-hint {
+  position: fixed;
+  z-index: 5;
+  left: 256px;
+  border-radius: 14px;
+  padding: 7px;
+  border: 1px solid var(--kw-line);
+  color: var(--kw-ink);
+}
+.kw-rail[data-collapsed="true"] :is(.kw-hint,.kw-popover) { left: 86px; }
+.kw-popover {
+  width: 242px;
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.kw-popover button {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  align-items: center;
+  gap: 11px;
+  border-radius: 9px;
+  padding: 10px;
+  font-size: 14px;
+  font-weight: 540;
+}
+.kw-popover strong { min-width: 14px; text-align: center; font-weight: 650; }
+.kw-popover small { display: block; font-size: 12px; font-weight: 450; color: var(--k-muted); }
+.kw-hint {
+  padding: 7px 11px;
+  border-radius: 9px;
+  transform: translateY(-50%);
+  background: var(--k-panel);
+  font-size: 13px;
+  font-weight: 510;
+  box-shadow: var(--kw-shadow);
+  pointer-events: none;
+}
+.kw-user {
+  position: relative;
+  flex: none;
+  margin: 0 12px;
+  padding-block: 12px;
+  border-top: 1px solid var(--k-border);
+}
+.kw-user-trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  border-radius: 11px;
+  padding: 10px;
+  gap: 10px;
+  min-height: 58px;
+  text-align: left;
+}
+.kw-user-trigger:is(:hover,[aria-expanded="true"]), .kw-popover button:hover { background: var(--k-hover); }
+.kw-user-trigger[data-profile=true] { background: var(--kw-active); color: var(--kw-selected); }
+.kw-user-trigger .k-avatar { width: 36px; height: 36px; font-size: 13px; }
+.kw-identity { display: grid; flex: 1; min-width: 0; gap: 2px; font-size: 13px; }
+.kw-identity > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kw-identity strong { font-size: 14px; font-weight: 570; }
+.kw-identity span { font-size: 12px; white-space: normal; line-height: 1.35; }
+.kw-identity span, .kw-user-trigger > svg { color: var(--k-muted); }
+.kw-rail[data-collapsed="true"] .kw-user-trigger { justify-content: center; }
+.kw-user .k-account {
+  top: auto;
+  bottom: calc(100% + 7px);
+  left: 0;
+  max-height: calc(100dvh - 112px);
+}
+.kw-user .k-account button.k-nav-link { font-size: 14px; justify-content: flex-start; padding-inline: 12px; }
+.kw-popover, .kw-user .k-account { animation: kw-open .16s var(--kw-ease); }
+@keyframes kw-open { from { opacity: .35; transform: translateY(4px); } }
+@media (max-width: 1120px) {
+  .kw .k-header { gap: 10px; }
+  .kw .k-heading { font-size: 22px; }
+  .kw-path { gap: 8px; }
+  .kw-path button { font-size: 14px; }
+}
+@media (max-height: 540px) {
+  .kw-rail nav { gap: 12px; }
+  .kw-user { padding-block: 4px; }
+  .kw-scroll { padding-top: 12px; }
+  .kw-rail[data-collapsed="true"] .k-brand-row { height: 90px; padding-top: 15px; gap: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kw-rail nav::after { transition: none; }
+}

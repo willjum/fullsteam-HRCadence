@@ -46,6 +46,8 @@ export interface Submission {
   flags?: SubmissionFlags;
   aiSummary?: string;
   formData: Record<string, string>;
+  /** Manager choices are independent of AI flags. Classic and historical records omit this. */
+  monthlyResponses?: import("../forms/monthly").MonthlyResponses;
   /** Legacy-history marker (K3 import). Set only by the Admin-SDK import
    *  path; rules already keep it out of client update whitelists. Imported
    *  records: no create notification, no AI run, exempt from overdue/fresh

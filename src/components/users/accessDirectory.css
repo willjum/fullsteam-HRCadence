@@ -1,0 +1,113 @@
+.ua {
+  container-type: inline-size;
+  max-width: 1440px;
+  margin-inline: auto;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--kw-ink);
+  --ua-edge: clamp(14px, 1.6vw, 24px);
+}
+.ua-tools, .ua-search, .ua-tools button, .ua-role, .ua-filters, .ua-filters button,
+.ua-person, .ua-manage, .ua-dual, .ua-edit { display: flex; align-items: center; gap: 8px; }
+.ua-tools { flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+.ua-search {
+  min-width: 0; flex: 1; max-width: 390px; margin-right: auto;
+  color: var(--k-muted); background: var(--kw-surface); padding: 0 13px;
+  border: 1px solid var(--kw-line); border-radius: 11px;
+}
+.ua-search svg, .ua-role svg { flex: none; }
+.ua-search input { width: 100%; min-width: 0; color: var(--kw-ink); height: 41px; }
+.ua-search input::placeholder { color: var(--k-muted); }
+.ua-search:focus-within { outline: 2px solid var(--k-accent); }
+.ua .ua-search input:focus-visible { outline: none; }
+.ua-tools button, .ua-manage { min-height: 42px; padding: 0 14px; border-radius: 10px; font-weight: 560; }
+.ua-add { background: var(--km-cta); color: var(--km-cta-ink); }
+.ua-guide-toggle { color: var(--k-muted); }
+.ua-guide-toggle:hover, .ua-guide-toggle[aria-expanded=true], .ua-manage:hover { background: var(--k-hover); color: var(--kw-ink); }
+:is(.ua-guide-toggle, .ua-manage)[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.ua-list, .ua-guide { border: 1px solid var(--k-border); border-radius: 16px; background: var(--kw-surface); }
+.ua-guide {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px;
+  margin-bottom: 18px; padding: var(--ua-edge);
+}
+.ua-guide p { margin-top: 5px; color: var(--k-muted); }
+.ua-guide > p { grid-column: 1 / -1; margin: 0; border-top: 1px solid var(--k-border); padding-top: 14px; }
+.ua-guide strong { color: var(--kw-accent); font-weight: 570; }
+.ua-filters { flex-wrap: wrap; gap: 2px 6px; padding: 11px calc(var(--ua-edge) - 8px); }
+.ua-filters button {
+  padding-inline: 9px; min-height: 37px; font-size: 13px; border-radius: 9px;
+  color: var(--k-muted); font-weight: 540; gap: 6px;
+}
+.ua-filters button:hover { background: var(--k-hover); color: var(--kw-ink); }
+.ua-filters button[aria-pressed=true], .ua-manage[aria-expanded=true] {
+  background: var(--km-selected); color: var(--kw-accent);
+}
+.ua-filters button span {
+  font-size: 12px; padding: 1px 5px; border-radius: 6px; font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.ua-select { display: none; }
+.ua-grid {
+  display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(142px, .82fr) minmax(0, 1.2fr) minmax(0, 1fr) 94px;
+  align-items: center; gap: 16px; padding: 16px var(--ua-edge);
+}
+.ua-labels, .ua-key { font-size: 12px; font-weight: 560; color: var(--k-muted); }
+.ua-labels { background: var(--k-hover); padding-block: 10px; border-block: 1px solid var(--k-border); }
+.ua-list li + li { border-top: 1px solid var(--k-border); }
+.ua-list li:last-child { border-radius: 0 0 16px 16px; }
+.ua-list li[data-editing=true] { background: color-mix(in srgb, var(--km-selected) 42%, transparent); }
+.ua-person { gap: 12px; }
+.ua-person h3 { font-size: 15px; letter-spacing: -.02em; font-weight: 600; }
+.ua-person p { font-size: 13px; margin-top: 2px; }
+.ua-person p, .ua-person h3 span, .ua-muted { color: var(--k-muted); font-weight: 420; }
+.ua-avatar {
+  display: grid; place-items: center; background: var(--k-hover); border-radius: 50%;
+  width: 38px; height: 38px; flex: none; font-weight: 570; font-size: 13px;
+}
+.ua-role { font-weight: 550; }
+.ua-role svg { color: var(--k-muted); }
+.ua-dual { color: var(--kw-accent); gap: 5px; font-size: 12px; font-weight: 550; margin-top: 4px; }
+.ua-key { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ua-more, .ua-empty button { font-size: 13px; color: var(--kw-accent); font-weight: 560; margin-left: 6px; min-height: 26px; }
+.ua-more:hover, .ua-empty button:hover { text-decoration: underline; }
+.ua-manage { justify-self: end; font-size: 13px; padding: 0 9px; min-height: 36px; color: var(--k-muted); gap: 5px; }
+.ua-edit { margin-inline: var(--ua-edge); padding-block: 14px 18px; border-top: 1px solid var(--k-border); flex-wrap: wrap; gap: 12px; }
+.ua-edit > p { flex-basis: 100%; color: var(--k-muted); font-size: 13px; }
+.ua-edit select { max-width: 100%; }
+.ua-error {
+  display: flex; align-items: center; gap: 10px; justify-content: space-between;
+  padding-left: 14px; margin-bottom: 12px; color: var(--km-danger);
+  border: 1px solid var(--kw-line); border-radius: 10px;
+}
+.ua-error button { display: grid; place-items: center; width: 44px; min-height: 44px; flex: none; }
+.ua-form button:disabled { opacity: .55; }
+.ua-empty { padding: 44px 16px; text-align: center; }
+@container (max-width: 850px) {
+  .ua-labels, .ua-filters { display: none; }
+  .ua-guide { grid-template-columns: 1fr 1fr; }
+  .ua-select {
+    display: block; width: calc(100% - 2 * var(--ua-edge)); padding-inline: 10px; margin: 12px var(--ua-edge);
+    border: 1px solid var(--kw-line); background: var(--kw-surface); border-radius: 9px; min-height: 44px;
+  }
+  .ua-list ul { border-top: 1px solid var(--k-border); }
+  .ua-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 12px; }
+  .ua-manage { grid-column: 3; grid-row: 1; min-height: 44px; }
+  .ua-key { display: block; position: static; clip-path: none; width: auto; height: auto; margin-bottom: 4px; }
+  .ua-more { min-height: 36px; }
+  .ua-edit > div:first-of-type { width: auto; }
+  .ua-edit > button { min-height: 44px; min-width: 44px; }
+}
+@container (max-width: 570px) {
+  .ua-search { order: 1; flex: 1 0 100%; max-width: none; }
+  .ua-tools { gap: 10px; margin-bottom: 12px; justify-content: space-between; }
+  .ua-tools button { padding-inline: 10px; min-height: 44px; }
+  .ua-guide { grid-template-columns: 1fr; }
+  .ua-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ua-person { grid-column: 1 / -1; }
+  .ua-access { grid-row: 2; }
+  .ua-manage { grid-column: 2; grid-row: 2; }
+  .ua-scope { align-self: start; }
+  .ua-form > div > * { min-width: 0; flex: 1 1 100%; }
+  .ua-edit > div { flex: 1 1 100%; }
+  .ua-edit select { width: 100%; }
+}

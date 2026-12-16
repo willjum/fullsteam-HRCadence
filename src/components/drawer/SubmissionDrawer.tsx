@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MutableRefObject } from "react";
 import {
-  AlertTriangle, ArrowUpRight, Check, CheckCircle2, ChevronDown, CircleDot,
+  AlertTriangle, ArrowUpRight, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleDot,
   Clock3, FileText, Mail, MessageCircleQuestion, MessagesSquare, RotateCcw, Send, Sparkles, X,
 } from "lucide-react";
 import { useTheme } from "../../theme/ThemeContext";
@@ -18,19 +18,59 @@ import StatusBadge from "../feed/StatusBadge";
 import "./ticket.css";
 
 type Tab = "details" | "timeline";
-type Props = { submission: Submission; initialTab?: Tab; onClose: () => void };
+type Direction = "previous" | "next";
+type Navigation = {
+  position: number; total: number; matches: boolean;
+  previous?: () => void; next?: () => void;
+};
+type Props = { submission: Submission; initialTab?: Tab; onClose: () => void; navigation?: Navigation };
 
 export default function SubmissionDrawer(props: Props) {
-  // Reset the entire interaction on a different record, never on a live snapshot.
-  return <Ticket key={props.submission.id} {...props} />;
+  const { theme } = useTheme();
+  const { appUser } = useAuth();
+  // Keep a single modal and focus trap while the keyed ticket below resets
+  // its draft, tab, pending actions and scroll position between reports.
+  const dismiss = useRef(props.onClose);
+  const dialog = useDialogFocus(() => dismiss.current());
+  const { submission: s, navigation } = props;
+  const direction = useRef<Direction | null>(null);
+  useLayoutEffect(() => {
+    if (!direction.current) return;
+    const target = dialog.current?.querySelector<HTMLButtonElement>(
+      '[data-step="' + direction.current + '"]:enabled'
+    ) ?? dialog.current?.querySelector<HTMLButtonElement>(".ticket-close");
+    target?.focus({ preventScroll: true });
+    direction.current = null;
+  }, [s.id, dialog]);
+  const styles = {
+    "--ticket-bg": theme.drawerBg, "--ticket-text": theme.drawerTitle, "--k-display": theme.displayFont,
+    "--ticket-line": theme.drawerBorder, "--k-accent": theme.brandAccent,
+    "--ticket-accent": theme.brandAccentText, "--ticket-tint": theme.brandAccentBg,
+    "--ticket-warning": theme.badgeRejectedText, "--ticket-warning-bg": theme.badgeRejectedBg,
+    "--ticket-success": theme.badgeApprovedText, "--ticket-shadow": theme.drawerShadow,
+    "--ticket-body": theme.drawerDetailValue, "--ticket-chip": theme.drawerIdBg,
+  } as CSSProperties;
+  return (
+    <dialog ref={dialog} aria-labelledby="submission-title" className="k-dialog k-drawer ticket"
+      data-preview={appUser?.dashboardRework || undefined} style={styles}
+      onClick={e => { if (e.target === e.currentTarget) dismiss.current(); }}>
+      {navigation && <span className="sr-only" role="status" aria-atomic="true">
+        Submission {navigation.position} of {navigation.total}. {s.territory}, {TYPE_LABELS[s.type]}, {monthLabel(s.reportingMonth)}.
+        {!navigation.matches && " This submission no longer matches the filters."}
+      </span>}
+      <Ticket key={s.id} {...props} dismissRef={dismiss} direction={direction} />
+    </dialog>
+  );
 }
 
-function Ticket({ submission: s, initialTab, onClose }: Props) {
-  const { theme } = useTheme();
+function Ticket({ submission: s, initialTab, onClose, navigation, dismissRef, direction }: Props & {
+  dismissRef: MutableRefObject<() => void>; direction: MutableRefObject<Direction | null>;
+}) {
   const { appUser } = useAuth();
   const { setPage } = useNav();
   const own = appUser?.email === s.submittedBy;
   const reviewer = reviewable(appUser, s);
+  const isImportedReport = !!appUser?.dashboardRework && appUser.role !== "submitter" && !!s.imported;
   const canOpenProfile = !(appUser?.dashboardRework && appUser.role === "submitter");
   const [tab, setTab] = useState<Tab>(initialTab ?? (own && needsReply(s) ? "timeline" : "details"));
   const [intent, setIntent] = useState<"question" | "resolve" | null>(null);
@@ -42,7 +82,12 @@ function Ticket({ submission: s, initialTab, onClose }: Props) {
   const input = useRef<HTMLTextAreaElement>(null);
   const { guard, confirmation } = useDraftGuard(Boolean(draft.trim()));
   const dismiss = () => { if (!busy) guard(onClose); };
-  const dialog = useDialogFocus(dismiss);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const liveNavigation = useRef(navigation);
+  useLayoutEffect(() => {
+    dismissRef.current = dismiss;
+    liveNavigation.current = navigation;
+  });
   const resolved = s.status === "resolved";
   const asking = intent === "question";
   const urgent = isLiveUrgent(s);
@@ -60,8 +105,29 @@ function Ticket({ submission: s, initialTab, onClose }: Props) {
   }, [tab, s.notes.length]);
   useEffect(() => {
     if (asking) input.current?.focus();
-    if (intent === "resolve") dialog.current?.querySelector<HTMLButtonElement>("[data-cancel]")?.focus();
-  }, [intent, asking, dialog]);
+    if (intent === "resolve") cancel.current?.focus();
+  }, [intent, asking]);
+
+  function step(to: Direction) {
+    if (busy || !navigation?.[to]) return;
+    // A neighbor can leave the filtered list during the discard prompt.
+    guard(() => {
+      const move = liveNavigation.current?.[to];
+      if (move) {
+        direction.current = to;
+        move();
+      }
+    });
+  }
+
+  function arrow(e: KeyboardEvent<HTMLDivElement>) {
+    if (!navigation || e.defaultPrevented || e.nativeEvent.isComposing || e.repeat ||
+        e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !(e.target instanceof Element) ||
+        e.target.closest("input, textarea, select, [contenteditable]")) return;
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    step(e.key === "ArrowLeft" ? "previous" : "next");
+  }
 
   function chooseTab(next: Tab) {
     setTab(next);
@@ -108,20 +174,10 @@ function Ticket({ submission: s, initialTab, onClose }: Props) {
   const quickAction = s.status === "in_review" ? "pending" : "in_review";
   const showReply = own && !resolved && needsReply(s);
   const label = replyLabel(s, own);
-  const styles = {
-    "--ticket-bg": theme.drawerBg, "--ticket-text": theme.drawerTitle, "--k-display": theme.displayFont,
-    "--ticket-line": theme.drawerBorder, "--k-accent": theme.brandAccent,
-    "--ticket-accent": theme.brandAccentText, "--ticket-tint": theme.brandAccentBg,
-    "--ticket-warning": theme.badgeRejectedText, "--ticket-warning-bg": theme.badgeRejectedBg,
-    "--ticket-success": theme.badgeApprovedText, "--ticket-shadow": theme.drawerShadow,
-    "--ticket-body": theme.drawerDetailValue, "--ticket-chip": theme.drawerIdBg,
-  } as CSSProperties;
 
   return (
-    <dialog ref={dialog} aria-labelledby="submission-title" className="k-dialog k-drawer ticket"
-      data-preview={appUser?.dashboardRework || undefined} style={styles}
-      onClick={e => { if (e.target === e.currentTarget) dismiss(); }}>
-      <div className="k-drawer-inner ticket-frame">
+    <>
+      <div className="k-drawer-inner ticket-frame" onKeyDown={arrow}>
         <header className="ticket-head">
           <div className="ticket-topline">
             <span className="ticket-kind" data-urgent={urgent || undefined}>
@@ -158,31 +214,47 @@ function Ticket({ submission: s, initialTab, onClose }: Props) {
             <time dateTime={s.createdAt} title={new Date(s.createdAt).toLocaleString()}>
               {new Date(s.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}
             </time>
+            {isImportedReport && <span> · Imported</span>}
           </p>
-          <div className="ticket-tabs" role="group" aria-label="Update views">
-            <button aria-pressed={tab === "details"} onClick={() => chooseTab("details")}>
-              <FileText size={15} /> Details
-            </button>
-            <button aria-pressed={tab === "timeline"} onClick={() => chooseTab("timeline")}>
-              <MessagesSquare size={15} /> Timeline <span>{1 + s.notes.length}</span>
-            </button>
+          <div className="ticket-toolbar">
+            <div className="ticket-tabs" role="group" aria-label="Update views">
+              <button aria-pressed={tab === "details"} onClick={() => chooseTab("details")}>
+                <FileText size={15} /> Details
+              </button>
+              <button aria-pressed={tab === "timeline"} onClick={() => chooseTab("timeline")}>
+                <MessagesSquare size={15} /> Timeline <span>{1 + s.notes.length}</span>
+              </button>
+            </div>
+            {navigation && <div className="ticket-steps" role="group" aria-label="Browse submissions">
+              <button data-step="previous" disabled={busy || !navigation.previous} onClick={() => step("previous")}
+                aria-label="Previous submission" aria-keyshortcuts="ArrowLeft" title="Previous submission (←)">
+                <ChevronLeft size={18} aria-hidden />
+              </button>
+              <span>{navigation.position} of {navigation.total}</span>
+              <button data-step="next" disabled={busy || !navigation.next} onClick={() => step("next")}
+                aria-label="Next submission" aria-keyshortcuts="ArrowRight" title="Next submission (→)">
+                <ChevronRight size={18} aria-hidden />
+              </button>
+            </div>}
           </div>
         </header>
 
         <div ref={body} className="ticket-scroll k-drawer-body" tabIndex={0}
           role="region" aria-label={tab === "details" ? "Update details" : "Timeline"}>
           <div key={tab} className="ticket-view">
-            {tab === "details" ? <Details submission={s} /> : <Timeline submission={s} />}
+            {tab === "details" ? <Details submission={s} imported={isImportedReport} /> : <Timeline submission={s} />}
           </div>
         </div>
         <div className="ticket-controls" aria-busy={busy}>
+          {navigation && !navigation.matches &&
+            <p className="ticket-filter-note">This submission no longer matches your filters.</p>}
           {error && <p className="ticket-error" role="alert">{error}</p>}
           {notice && <p className="ticket-notice" role="status"><Check size={15}/>{notice}</p>}
           {intent === "resolve" && reviewer && !resolved ? (
             <div className="ticket-confirm">
               <p>Resolve this update? Kalends will close the review and send a confirmation email.</p>
               <div className="ticket-actions">
-                <button data-cancel disabled={busy} onClick={() => setIntent(null)}>Cancel</button>
+                <button ref={cancel} data-cancel disabled={busy} onClick={() => setIntent(null)}>Cancel</button>
                 <button className="ticket-primary" disabled={busy} onClick={() => void save("resolved")}>
                   <CheckCircle2 size={16} />{busy ? "Saving…" : "Confirm resolution"}
                 </button>
@@ -244,23 +316,28 @@ function Ticket({ submission: s, initialTab, onClose }: Props) {
         </div>
       </div>
       {confirmation}
-    </dialog>
+    </>
   );
 }
 
-function Details({ submission: s }: { submission: Submission }) {
+function Details({ submission: s, imported }: { submission: Submission; imported: boolean }) {
   const flags = Object.keys(s.flags ?? {}).filter(key => s.flags?.[key as keyof typeof s.flags] && FLAG_LABELS[key]);
   const answers = QUESTIONS.filter(q => s.formData?.[q.id] !== undefined);
   const { text, unavailable } = useSummary(s);
+  // Legacy records have no generated summary by design. Keep any explicit
+  // flags and any summary supplied later, without a failure message.
+  const showSummary = !imported || !unavailable;
   return (
     <>
-      <section className="ticket-summary">
-        <h3><Sparkles size={16} />AI summary</h3>
-        <p role={unavailable ? "status" : undefined}>{text}</p>
+      {(showSummary || flags.length > 0) && <section className="ticket-summary">
+        {showSummary ? <>
+          <h3><Sparkles size={16} />AI summary</h3>
+          <p role={unavailable ? "status" : undefined}>{text}</p>
+        </> : <h3>Issue flags</h3>}
         {flags.length > 0 && (
           <ul>{flags.map(key => <li key={key}>{FLAG_LABELS[key]}</li>)}</ul>
         )}
-      </section>
+      </section>}
       <section className="ticket-answers">
         <h3>Full submission</h3>
         <dl>{answers.map(q => (

@@ -7,13 +7,8 @@
    Without this they follow the user's OS appearance, so a light-mode machine
    rendered the Department dropdown options invisible (light text on a light
    popup). Tie color-scheme to the app theme so native menus always match. */
-:root[data-theme="dark"],
-:root[data-theme="dark-hc"],
-:root[data-theme="dark-rose"] { color-scheme: dark; }
-
-:root[data-theme="light"],
-:root[data-theme="light-warm"],
-:root[data-theme="light-rose"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
 
 @keyframes spin {
   from { transform: rotate(0deg); }

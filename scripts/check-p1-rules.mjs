@@ -6,6 +6,8 @@ import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { once } from "node:events";
 import assert from "node:assert/strict";
+import { buildSync } from "esbuild";
+import * as clientStore from "firebase/firestore";
 import { initializeApp, deleteApp } from "firebase/app";
 import {
   doc, getFirestore, connectFirestoreEmulator, getDoc, setDoc, updateDoc,
@@ -130,6 +132,96 @@ try {
   });
   await denied(setDoc(sub(manager, "stale"), body(manager, "2026-07")));
   assert.equal((await reconcile(db)).issues.length, 2);
+  // Bundle the actual client write path with only the demo store injected.
+  // Never import the app's Firebase initializer or its production configuration.
+  const monthlyModule = buildSync({
+    stdin: { contents: 'export * from "./src/lib/submissions"; export * from "./src/lib/monthlyDrafts"; export * from "./src/forms/monthly";', resolveDir: process.cwd() },
+    platform: "node", bundle: true, format: "cjs", write: false,
+    external: ["./firebase", "firebase/firestore", "react"],
+  });
+  const module = { exports: {} };
+  const offline = id => {
+    if (id === "firebase/firestore") return clientStore;
+    if (id === "./firebase") return { db: manager.store };
+    if (id === "react") return {};
+    throw Error("Unexpected module in local test: " + id);
+  };
+  new Function("module", "require", monthlyModule.outputFiles[0].text)(module, offline);
+  const { loadDraft, saveDraft, discardDraft, DraftConflict, monthlyPayload, createSubmission } = module.exports;
+  const user = { email: manager.email, displayName: manager.name };
+  const period = { territory, reportingMonth: "2026-06" };
+  const root = "users/" + manager.email + "/monthlyDrafts";
+  const path = root + "/" + territory + "_2026-06";
+  const person = db.doc("users/" + manager.email);
+  await denied(loadDraft(user.email, period));
+  await person.update({ dashboardRework: true });
+  assert.equal(await loadDraft(user.email, period), null);
+  const initial = { sopUpdates: "Yes", training: "Yes", sopName: "Onboarding" };
+  const firstRev = await saveDraft(user.email, period, null, 0, initial);
+  assert.deepEqual((await loadDraft(user.email, period)).answers, initial);
+  assert.equal((await clientStore.getDocs(clientStore.collection(manager.store, root))).size, 1);
+  assert.equal((await getDoc(slot(manager, period.reportingMonth))).exists(), false);
+  for (const who of [dual, first, exec, outsider]) {
+    await db.doc("users/" + who.email).update({ dashboardRework: true });
+    await denied(getDoc(doc(who.store, path)));
+    await denied(clientStore.getDocs(clientStore.collection(who.store, root)));
+    await denied(updateDoc(doc(who.store, path), { step: 2 }));
+    await denied(deleteDoc(doc(who.store, path)));
+  }
+  await person.update({ active: false });
+  await denied(loadDraft(user.email, period));
+  await person.update({ active: true });
+  await denied(saveDraft(user.email, { ...period, territory: "Elsewhere" }, null, 1, initial));
+  await denied(saveDraft(user.email, period, firstRev, 1, { ...initial, sopName: "a".repeat(5001) }));
+  await denied(saveDraft(user.email, period, firstRev, 6, initial));
+  await denied(saveDraft(user.email, period, firstRev, 1, { ...initial, supportNeeded: "Maybe" }));
+  const answers = { ...initial, hrResponseDelays: "Yes", waiting: "No", delayedRequest: "Training",
+    protectedLeave: "No", exitInterview: "Yes", exitSummary: "Sample", exitFollowUp: "No",
+    supportNeeded: "Yes", supportRequest: "Guide", supportBy: "2026-06-29", recurringQuestions: "No" };
+  const rev = await saveDraft(user.email, period, firstRev, 3, answers);
+  const filing = { ...period, type: "monthly_update", ...monthlyPayload(answers) };
+  const omitDelete = (who, month) => {
+    const batch = writeBatch(who.store);
+    const ref = sub(who, "unlinked-" + who.name);
+    batch.set(ref, { ...body(who, month), formData: filing.formData, monthlyResponses: filing.monthlyResponses });
+    batch.set(slot(who, month), { territory, reportingMonth: month, submissionId: ref.id });
+    return batch.commit();
+  };
+  await denied(omitDelete(manager, period.reportingMonth));
+  await denied(omitDelete(manager, "2026-04"));
+  await person.update({ dashboardRework: false });
+  await denied(omitDelete(manager, "2026-04"));
+  await person.update({ dashboardRework: true });
+  await denied(createSubmission(user, { ...filing, ...monthlyPayload({ ...answers, waiting: "Yes" }) }, rev));
+  await assert.rejects(saveDraft(user.email, period, firstRev, 0, initial), DraftConflict);
+  await assert.rejects(discardDraft(user.email, period, firstRev), DraftConflict);
+  await assert.rejects(createSubmission(user, filing, firstRev), DraftConflict);
+  await denied(createSubmission(user, { ...filing, monthlyResponses: { version: 1, choices: {} } }, rev));
+  assert.equal((await loadDraft(user.email, period)).revision, rev);
+  await createSubmission(user, filing, rev);
+  assert.equal(await loadDraft(user.email, period), null);
+  const id = (await getDoc(slot(manager, period.reportingMonth))).data().submissionId;
+  const persisted = (await getDoc(sub(manager, id))).data();
+  await denied(updateDoc(sub(first, id), { monthlyResponses: clientStore.deleteField() }));
+  assert.deepEqual(persisted.formData, filing.formData);
+  assert.deepEqual(persisted.monthlyResponses, filing.monthlyResponses);
+  await denied(saveDraft(user.email, period, null, 0, initial));
+  const raceSlot = { ...period, reportingMonth: "2026-05" };
+  const raceRev = await saveDraft(user.email, raceSlot, null, 2, answers);
+  await pair(first, "filed-elsewhere", raceSlot.reportingMonth);
+  const scoped = await client("scoped", "hr", { dashboardRework: true, territories: ["Elsewhere"] });
+  for (const month of [raceSlot.reportingMonth, "2026-04"]) {
+    await denied(getDoc(slot(scoped, month)));
+    const own = doc(scoped.store, "users", scoped.email, "monthlyDrafts", territory + "_" + month);
+    await setDoc(own, { version: 1, territory, reportingMonth: month, answers: initial, step: 0,
+      revision: "a".repeat(20), savedAt: clientStore.serverTimestamp() });
+    await deleteDoc(own);
+  }
+  await denied(createSubmission(user, { ...filing, ...raceSlot }, raceRev));
+  assert.equal((await loadDraft(user.email, raceSlot)).revision, raceRev);
+  await discardDraft(user.email, raceSlot, raceRev);
+  assert.equal(await loadDraft(user.email, raceSlot), null);
+  console.log("PASS · private draft isolation, restore, stale writes, atomic submit, proxy conflict, discard");
   console.log("PASS · monthly race, receipt scope, proxy, self-review, conversation and historical reconciliation");
 } catch (error) {
   console.error(log.slice(-1800));

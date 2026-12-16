@@ -1,0 +1,76 @@
+.gs-trigger, .gs-field, .gs-field button, .gs-panel [role=option], .gs-footer, .gs-keys,
+.gs-footer button, .gs-keys kbd { display:flex; align-items:center; }
+.gs-trigger { color:var(--k-muted); min-height:44px; min-width:44px; justify-content:center; }
+.kw .gs-trigger {
+  width:min(336px,100%); min-height:42px; border:1px solid;
+  padding:0 14px; gap:11px; border-radius:12px; font-size:14px;
+}
+.kw .gs-trigger kbd { margin-left:auto; font:530 12px var(--k-display); }
+.gs-trigger:hover, .gs-trigger[aria-expanded=true] { color:var(--kw-ink); }
+.km-tabs[data-outside]::before { display:none; }
+.km:has(.gs-panel[open]) .km-dock { visibility:hidden; }
+.gs-panel.k-dialog {
+  --gs-glass:color-mix(in srgb,var(--kw-surface) 96%,transparent);
+  width:min(644px,calc(100vw - 36px)); border-radius:24px;
+  margin:clamp(14px,13dvh,155px) auto auto;
+  background:var(--gs-glass); color:var(--kw-ink); box-shadow:var(--km-shadow);
+  border:1px solid var(--kw-line);
+  font-size:14px; text-align:left; overflow:hidden;
+}
+.gs-panel.k-dialog::backdrop {
+  background:color-mix(in srgb,var(--kw-canvas) 54%,transparent);
+  backdrop-filter:blur(12px) saturate(.85);
+}
+.gs-body { display:flex; flex-direction:column; max-height:min(650px,80dvh); }
+.gs-field { padding:11px 14px 11px 23px; gap:15px; color:var(--kw-accent); border-bottom:1px solid var(--k-border); flex:none; }
+.gs-field input {
+  flex:1; min-width:0; font:505 19px/1.4 var(--k-display); letter-spacing:-.023em;
+  background:transparent; color:var(--kw-ink); height:44px;
+}
+.gs-panel .gs-field input:focus-visible { outline:none; }
+.gs-field input::placeholder { color:var(--k-muted); font-weight:450; }
+.gs-field button { justify-content:center; width:40px; height:40px; color:var(--k-muted); border-radius:50%; }
+.gs-field button:hover { background:var(--k-hover); color:var(--kw-ink); }
+.gs-scroll { flex:auto; padding:0 9px 10px; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.gs-label { padding:16px 14px 7px; color:var(--k-muted); font-size:12px; font-weight:580; }
+.gs-panel [role=option] {
+  text-align:left; width:100%; min-height:45px; padding:10px 15px; gap:14px; border-radius:12px; font-weight:510;
+  overflow-wrap:anywhere;
+}
+.gs-panel [role=option] small { display:block; font-size:12px; line-height:1.6; color:var(--k-muted); font-weight:445; }
+.gs-panel svg { flex:none; }
+.gs-panel [role=option] svg { color:var(--k-muted); }
+.gs-panel [role=option] svg:last-child { margin-left:auto; opacity:0; }
+.gs-panel [role=option][aria-selected=true] { background:var(--km-selected); }
+.gs-panel [role=option][aria-selected=true] svg { color:var(--kw-accent); opacity:1; }
+.gs-message { padding:21px 15px; color:var(--k-muted); }
+.gs-footer {
+  font-size:12px; color:var(--k-muted); padding:7px 21px; border-top:1px solid var(--k-border);
+  min-height:53px; gap:12px; justify-content:space-between; flex:none;
+}
+.gs-footer button { font-size:13px; color:var(--kw-accent); font-weight:570; gap:6px; min-height:36px; }
+.gs-footer button:hover { text-decoration:underline; }
+.gs-keys { gap:5px; white-space:nowrap; }
+.gs-keys kbd { justify-content:center; border:1px solid var(--kw-line); border-radius:5px; padding:3px; min-width:21px; height:21px; font:inherit; }
+.gs-keys kbd:nth-of-type(n+3) { margin-left:6px; }
+@media (max-width:680px) {
+  .gs-panel.k-dialog { width:calc(100vw - 16px); margin-top:max(8px,env(safe-area-inset-top)); border-radius:20px; }
+  .gs-body { max-height:calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .gs-keys { display:none; }
+  .gs-footer { padding:3px 17px; }
+  .gs-field { gap:9px; padding:6px 8px 6px 15px; }
+  .gs-field button { width:44px; }
+  .gs-panel .gs-field input { font-size:16px; }
+  .gs-panel [role=option] { min-height:48px; gap:10px; padding-inline:11px; }
+  .gs-panel [role=option] svg:last-child { display:none; }
+}
+@media (max-height:460px) {
+  .gs-panel.k-dialog { margin-top:8px; }
+  .gs-body { max-height:calc(100dvh - 20px); }
+  .gs-footer { min-height:42px; padding-block:0; }
+}
+@keyframes gs-enter { from { opacity:.1; transform:translateY(-8px) scale(.978); } }
+@media (prefers-reduced-motion:no-preference) {
+  .gs-panel[open] { animation:gs-enter .22s cubic-bezier(.2,.76,.24,1); }
+  .gs-panel [role=option] { transition:background .1s; }
+}

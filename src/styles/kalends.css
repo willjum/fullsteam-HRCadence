@@ -192,10 +192,6 @@ html:has(dialog.k-dialog[open]) { overflow: hidden; }
   .k-form-inner > div, .k-drawer-inner > div { padding-inline: 16px; }
   .k-form-inner > div:last-child { padding: 10px 14px; }
   .k-form-inner > div:last-child > div { display: none; }
-  .k-appearance .grid { grid-template-columns: 1fr; }
-  .k-appearance .grid button { display: flex; align-items: center; gap: 10px; }
-  .k-appearance .grid button > div:first-child { width: 68px; margin: 0; flex: none; }
-  .k-appearance .grid button > div:last-child { flex: 1; }
   .k-stat > div:first-child > div:nth-child(2) { display: none; }
   .k-filters { gap: 6px; }
   .k-filters > button, .k-filters select { min-height: 40px; }

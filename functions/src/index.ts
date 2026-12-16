@@ -10,6 +10,7 @@ setGlobalOptions({ maxInstances: 10 });
 
 export { monthlyReminder } from "./reminders";
 export { notifyOnSubmissionWrite } from "./notifications";
+export { sendSupport } from "./support";
 
 const ANTHROPIC_API_KEY = defineSecret("ANTHROPIC_API_KEY");
 

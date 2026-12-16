@@ -16,6 +16,7 @@ import { visibleSubmissions } from "./visibility";
 import type { AppUser, Submission, TimelineNote } from "../types/models";
 import type { Status } from "./constants";
 import { STATUS_LABELS } from "./constants";
+import { changeDraft } from "./monthlyDrafts";
 
 /**
  * Live submissions, SCOPED per role. firestore.rules rejects out-of-scope
@@ -167,7 +168,9 @@ export async function createSubmission(
     territory: string;
     reportingMonth: string;
     formData: Record<string, string>;
-  }
+    monthlyResponses?: Submission["monthlyResponses"];
+  },
+  draftRevision?: string
 ) {
   const now = new Date().toISOString();
   const body = {
@@ -194,13 +197,23 @@ export async function createSubmission(
   // (getAfter cross-checks).
   const subRef = doc(collection(db, "submissions"));
   const claimRef = doc(db, "monthlyClaims", `${data.territory}_${data.reportingMonth}`);
-  const batch = writeBatch(db);
-  batch.set(subRef, body);
-  batch.set(claimRef, {
+  const receipt = {
     territory: data.territory,
     reportingMonth: data.reportingMonth,
     submissionId: subRef.id,
-  });
+  };
+  if (draftRevision) {
+    // A failed filing leaves both the draft and the monthly slot untouched.
+    await changeDraft(me.email, data, draftRevision, (tx, ref) => {
+      tx.set(subRef, body);
+      tx.set(claimRef, receipt);
+      tx.delete(ref);
+    });
+    return;
+  }
+  const batch = writeBatch(db);
+  batch.set(subRef, body);
+  batch.set(claimRef, receipt);
   await batch.commit();
 }
 

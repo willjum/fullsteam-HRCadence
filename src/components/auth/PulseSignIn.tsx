@@ -1,6 +1,11 @@
 import type { CSSProperties } from "react";
 import { useAuth } from "../../lib/auth";
 import KalendsLogo from "../brand/KalendsLogo";
+import FirstLightSignIn from "./FirstLightSignIn";
+
+// No account exists yet to supply a per-user preview preference.
+// A hosting build can restore the previous page without changing Google auth.
+export default import.meta.env.VITE_KALENDS_SIGN_IN === "classic" ? ClassicSignIn : FirstLightSignIn;
 
 // "Monthly Pulse" sign-in page (Figma Make design, July 2026 refresh).
 // All styling lives in src/styles/pulse-signin.css, scoped under .cadence-root.
@@ -27,7 +32,7 @@ const signals = [
   "M15 46h26l6-5 5 8 6-13 7 10h24",
 ] as const;
 
-export default function PulseSignIn() {
+function ClassicSignIn() {
   const { signIn, error } = useAuth();
 
   return (

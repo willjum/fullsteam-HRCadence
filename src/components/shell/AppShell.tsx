@@ -1,91 +1,108 @@
 import type { CSSProperties, ReactNode } from "react";
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { useTheme } from "../../theme/ThemeContext";
 import { useAuth } from "../../lib/auth";
 import { useNav } from "../../lib/navigation";
-import { useSubmissions, monthLabel } from "../../lib/submissions";
-import { isLiveUrgent } from "../../lib/status";
-import { currentReportingMonth } from "../../forms/registry";
-import { reviewable } from "../../rework/queue";
-import { needsReply } from "../../lib/ticket";
-import { AlertTriangle, Clock3, MessagesSquare } from "lucide-react";
+import { useDesktopLayout, useWorkspaceMemory, WorkspaceContext } from "../../lib/workspace";
+import Activity from "./Activity";
 import Sidebar from "./Sidebar";
+import WorkspaceNav from "./WorkspaceNav";
 import Header from "./Header";
 import "../../styles/kalends.css";
-
-function Activity() {
-  const { appUser } = useAuth();
-  const { setPage } = useNav();
-  const { theme } = useTheme();
-  const { submissions, loading, error } = useSubmissions(appUser);
-  const month = currentReportingMonth();
-  const reviews = appUser?.role !== "submitter";
-  const queue = submissions.filter(s => reviewable(appUser, s));
-  const pending = queue.filter(s => !s.imported && s.status === "pending" && s.reportingMonth === month).length;
-  const urgent = queue.filter(isLiveUrgent).length;
-  const replies = submissions.filter(s => s.submittedBy === appUser?.email && needsReply(s)).length;
-  if (!reviews && (error || loading || !replies)) return null;
-
-  return (
-    <div className="k-activity" style={{ borderBottom: "1px solid " + theme.headerBorder }}>
-      {error || loading ? (
-        <p role="status">{error ? "Update counts unavailable" : "Checking updates…"}</p>
-      ) : (
-        <>
-          {reviews && <>
-            <button onClick={() => setPage("submissions", { scope: "review", month, status: "pending" })}
-              title={"Awaiting review for " + monthLabel(month)}>
-              <Clock3 size={14} /><strong>{pending}</strong> awaiting review
-            </button>
-            <button onClick={() => setPage("submissions", { scope: "review", urgent: "1" })}
-              style={{ color: urgent ? theme.badgeRejectedText : undefined }}>
-              <AlertTriangle size={14} /><strong>{urgent}</strong> urgent
-            </button>
-          </>}
-          {replies > 0 && <button onClick={() => setPage("submissions", { scope: "own", status: "follow_up", tab: "timeline", reply: "needed" })}
-            style={{ color: theme.brandAccentText }}>
-            <MessagesSquare size={14} /><strong>{replies}</strong> personal follow-up{replies === 1 ? "" : "s"}
-          </button>}
-        </>
-      )}
-      <span>Territory Updates · {monthLabel(month)}</span>
-    </div>
-  );
-}
+import "../../styles/workspace.css";
+import "../../styles/mobile-workspace.css";
 
 export default function AppShell({ children, onNewUpdate }: {
   children: ReactNode;
   onNewUpdate: () => void;
 }) {
   const { theme } = useTheme();
-  const { page, params } = useNav();
+  const { page, params, returning } = useNav();
+  const { appUser } = useAuth();
+  const workspace = useWorkspaceMemory(appUser);
+  const desktop = useDesktopLayout();
+  const mobile = !!workspace && !desktop;
   const main = useRef<HTMLElement>(null);
-  const route = page + JSON.stringify(params);
-  const previous = useRef(route);
-  useEffect(() => {
-    if (route === previous.current) return;
-    previous.current = route;
-    if (!document.querySelector("dialog[open]")) {
-      window.scrollTo(0, 0);
-      main.current?.focus({ preventScroll: true });
+  const shell = useRef<HTMLDivElement>(null);
+  const previous = useRef(params);
+  useLayoutEffect(() => {
+    if (!workspace) return;
+    const before = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    function raised() { shell.current?.toggleAttribute("data-raised", window.scrollY > 4); }
+    raised();
+    window.addEventListener("scroll", raised, { passive: true });
+    return () => {
+      history.scrollRestoration = before;
+      window.removeEventListener("scroll", raised);
+    };
+  }, [workspace]);
+
+  useLayoutEffect(() => {
+    const changed = previous.current !== params;
+    previous.current = params;
+    const content = main.current;
+    if (!content) return;
+    let observer: ResizeObserver | undefined;
+    if (changed && !document.querySelector("dialog[open]")) {
+      const target = returning && !params.submission && page !== "territory" ? workspace?.scroll[page] ?? 0 : 0;
+      content.focus({ preventScroll: true });
+      window.scrollTo(0, target);
+      if (workspace && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        content.animate([{ opacity: 0.72 }, { opacity: 1 }], { duration: 155, easing: "ease-out" });
+      }
+      // A live list can initially be just its loading message. Retry once
+      // it grows, but never keep pulling a user back after they take over.
+      if (target > window.scrollY + 1) {
+        observer = new ResizeObserver(() => {
+          window.scrollTo(0, target);
+          if (window.scrollY >= target - 1) observer?.disconnect();
+        });
+        observer.observe(content);
+      }
     }
-  }, [route]);
+    if (!workspace) return;
+    const remember = () => { workspace.scroll[page] = window.scrollY; };
+    remember();
+    window.addEventListener("scroll", remember, { passive: true });
+    const stop = () => observer?.disconnect();
+    const timer = observer && window.setTimeout(stop, 4000);
+    if (observer) {
+      window.addEventListener("wheel", stop, { passive: true });
+      window.addEventListener("keydown", stop);
+      window.addEventListener("pointerdown", stop);
+    }
+    return () => {
+      window.clearTimeout(timer);
+      stop();
+      window.removeEventListener("scroll", remember);
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("keydown", stop);
+      window.removeEventListener("pointerdown", stop);
+    };
+  }, [page, params, returning, workspace]);
 
   return (
-    <div className="k-app" style={{
-      background: theme.appBg, color: theme.headerTitle,
-      "--k-border": theme.panelBorder, "--k-muted": theme.navInactiveText,
-      "--k-hover": theme.notifItemHoverBg, "--k-panel": theme.notifBg,
-      "--k-accent": theme.brandAccent, "--k-display": theme.displayFont,
-    } as CSSProperties}>
-      <Sidebar />
-      <div className="flex-1 flex flex-col min-w-0">
-        <Header onNewUpdate={onNewUpdate} />
-        <Activity />
-        <main ref={main} className="k-content" tabIndex={-1}>
-          {children}
-        </main>
+    <WorkspaceContext.Provider value={workspace}>
+      <div ref={shell} className={"k-app" + (workspace ? (desktop ? " kw" : " km") : "")} style={{
+        background: theme.appBg, color: theme.headerTitle,
+        "--k-border": theme.panelBorder, "--k-muted": theme.navInactiveText,
+        "--k-hover": theme.notifItemHoverBg, "--k-panel": theme.notifBg,
+        "--k-accent": theme.brandAccent, "--k-display": theme.displayFont,
+        "--kw-line": theme.filterBtnBorder, "--kw-canvas": theme.appBg, "--kw-ink": theme.headerTitle,
+        "--kw-surface": theme.panelBg, "--kw-accent": theme.brandAccentText,
+        "--km-selected": theme.navActiveBg, "--km-cta": theme.ctaBg, "--km-cta-ink": theme.ctaText,
+        "--km-shadow": theme.notifShadow, "--km-danger": theme.badgeRejectedText,
+      } as CSSProperties}>
+        {!workspace ? <Sidebar /> : desktop && <WorkspaceNav />}
+        <div className="flex-1 flex flex-col min-w-0">
+          <Header mobile={mobile} onNewUpdate={onNewUpdate} />
+          {!workspace && <Activity />}
+          <main ref={main} className="k-content" tabIndex={-1}>
+            {children}
+          </main>
+        </div>
       </div>
-    </div>
+    </WorkspaceContext.Provider>
   );
 }

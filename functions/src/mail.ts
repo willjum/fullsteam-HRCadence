@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { defineSecret, defineString } from "firebase-functions/params";
 import * as logger from "firebase-functions/logger";
 import * as nodemailer from "nodemailer";
@@ -72,7 +73,13 @@ export function makeTransport() {
 import Handlebars = require("handlebars");
 import { PULSE_EMAIL_TEMPLATE } from "./emailTemplate";
 
-const renderPulseEmail = Handlebars.compile(PULSE_EMAIL_TEMPLATE);
+// The masthead GIF plays once. Give each message its own image URL so a
+// second message in the same inbox can start at frame one. Adapt only the
+// GIF slot before rendering. The supplied template, Outlook PNG and links
+// stay unchanged.
+const renderPulseEmail = Handlebars.compile(
+  PULSE_EMAIL_TEMPLATE.replace(/(src="{{pulse_base_url}}\/kalends-[^"]+\.gif)"/, '$1?play={{animation_key}}"')
+);
 
 export interface CardEmail {
   to: string[];
@@ -123,6 +130,9 @@ export async function sendCardEmail(
     cta_url: e.cta.url,
     urgent: e.urgent,
     pulse_base_url: `${publicAppOrigin()}/email`,
+    // Shared by all recipients of this message. Never derive from HR data
+    // or record it in the timeline.
+    animation_key: randomUUID(),
   });
 
   const rows: [string, string][] = [
