@@ -13,6 +13,8 @@ import TerritoryProfile from "./components/territory/TerritoryProfile";
 import ReworkDashboard, { type NewUpdateHandler } from "./rework/ReworkDashboard";
 import AppShell from "./components/shell/AppShell";
 import HelpCenter from "./components/help/HelpCenter";
+import Feedback from "./components/help/Feedback";
+import { canPreviewTools } from "./components/shell/sections";
 import FormModal from "./forms/FormModal";
 import type { Submission } from "./types/models";
 import type { MonthlyDraft } from "./lib/monthlyDrafts";
@@ -28,6 +30,12 @@ function profileUnavailable() {
 }
 const TerritoryWorkspace = lazy(() => import("./components/profile/TerritoryWorkspace").catch(profileUnavailable));
 const PersonalProfile = lazy(() => import("./components/profile/PersonalProfile").catch(profileUnavailable));
+const ToolsPreview = lazy<typeof import("./initiatives/Preview").default>(() => import("./initiatives/Preview").catch(() => ({
+  default: ({exit}:{exit:()=>void}) => <div role="alert">
+    <p>The preview couldn’t load. Refresh Kalends to try again.</p>
+    <button className="underline mt-2" onClick={exit}>Back to dashboard</button>
+  </div>
+})));
 
 function Spinner() {
   const { theme } = useTheme();
@@ -85,10 +93,12 @@ function Main({ deferTicket }: { deferTicket: boolean }) {
   const { page, setPage } = useNav();
   const { appUser } = useAuth();
   const [form, setForm] = useState<{ type?: Submission["type"]; draft?: MonthlyDraft } | null>(null);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const onNewUpdate: NewUpdateHandler = (type, draft) => setForm({ type, draft });
   const rework = appUser?.dashboardRework === true;
   const manager = rework && appUser?.role === "submitter";
   const unavailable = (page === "users" && !canManageUsers(appUser))
+    || (page === "preview" && !canPreviewTools(appUser))
     || (!rework && (page==="help" || page==="faq" || page==="profile"))
     || (manager && (page === "analytics" || page === "territory"));
 
@@ -96,6 +106,13 @@ function Main({ deferTicket }: { deferTicket: boolean }) {
   useEffect(() => {
     if (unavailable) setPage("dashboard");
   }, [unavailable, setPage]);
+
+  // Browser Back can target the preview with a live monthly draft still open.
+  // Preserve the form and return to the live shell without showing sample data.
+  useEffect(() => {
+    if (page === "preview" && form) setPage("dashboard");
+    if (page !== "preview") setFeedbackOpen(false);
+  }, [page,form,setPage]);
 
   if (unavailable) return <Spinner />;
   return (
@@ -115,6 +132,11 @@ function Main({ deferTicket }: { deferTicket: boolean }) {
         <PersonalProfile me={appUser}/>
       </Suspense>}
       {rework && <HelpCenter key={JSON.stringify([appUser.email,appUser.role,appUser.territories,appUser.ownTerritory])} me={appUser}/>}
+      {canPreviewTools(appUser) && <Feedback kind="feature" me={appUser} active={page==="preview" && feedbackOpen}
+        trail={{recent:[],lastArea:"other"}} backToPreview={()=>setFeedbackOpen(false)}/>}
+      {page === "preview" && !form && <Suspense fallback={<p role="status">Opening HR tools preview…</p>}>
+        <ToolsPreview exit={()=>setPage("dashboard")} feedback={()=>setFeedbackOpen(true)}/>
+      </Suspense>}
       {page === "dashboard" && (rework ? <ReworkDashboard onNewUpdate={onNewUpdate} /> : <DashboardPage />)}
       {page === "submissions" && <SubmissionsPage deferTicket={deferTicket} />}
       {page === "analytics" && <AnalyticsPage />}

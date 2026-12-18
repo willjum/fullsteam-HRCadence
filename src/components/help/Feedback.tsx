@@ -5,17 +5,18 @@ import { useNav } from "../../lib/navigation";
 import type { AppUser } from "../../types/models";
 import { areas, limit, logLines, reference, type Area, type Diagnostics, type SupportKind, type SupportRequest } from "../../../functions/src/supportContract";
 import { snapshot, type Trail } from "./diagnostics";
+import PreviewFeedback from "./PreviewFeedback";
 
 type Receipt = {status:"sent"|"unconfirmed"; reference:string; sample?:string};
 type Draft = {
   area:Area; message:string; extra:string; diagnostics?:Diagnostics;
   sending?:boolean; error?:string; attempt?:SupportRequest; result?:Receipt;
 };
-type FormProps = {me:AppUser; kind:SupportKind; active:boolean; trail:Trail};
+type FormProps = {me:AppUser; kind:SupportKind; active:boolean; trail:Trail; backToPreview?:()=>void};
 
 // Keep an unfinished message in this mounted session only. Navigating to a
 // different workspace page can't lose a pending request or create a second one.
-export default function Feedback({me,kind,active,trail}:FormProps) {
+export default function Feedback({me,kind,active,trail,backToPreview}:FormProps) {
   const {setPage}=useNav();
   const problem=kind==="problem";
   const [draft,save]=useState<Draft|null>(null);
@@ -26,7 +27,8 @@ export default function Feedback({me,kind,active,trail}:FormProps) {
   const current = draft ?? {area:problem ? trail.lastArea : "other", message:"", extra:""};
   const {area,message,extra,diagnostics,sending,error,attempt,result} = current;
   const dirty=!!(message.trim() || extra.trim() || sending);
-  const home=()=>setPage("help");
+  const home=backToPreview ?? (()=>setPage("help"));
+  const prefix=backToPreview ? "[HR tools preview]\n" : "";
   useEffect(()=>{
     if (!dirty) return;
     const guard=(e:BeforeUnloadEvent)=>{e.preventDefault(); e.returnValue="";};
@@ -44,7 +46,7 @@ export default function Feedback({me,kind,active,trail}:FormProps) {
     }
   },[active,result]);
   if (!active) return null;
-  const heading=problem?"Report a problem":"Request a feature";
+  const heading=backToPreview?"Feedback on the HR tools preview":problem?"Report a problem":"Request a feature";
   const sent=result?.status==="sent";
   const sample=result?.sample;
   const uncertain=result?.status==="unconfirmed";
@@ -57,7 +59,7 @@ export default function Feedback({me,kind,active,trail}:FormProps) {
     if (locked.current || !message.trim()) return;
     locked.current=true;
     const request:SupportRequest=attempt ?? {
-      id:crypto.randomUUID(),kind,area,message:message.trim(),extra:extra.trim(),
+      id:crypto.randomUUID(),kind,area,message:prefix+message.trim(),extra:extra.trim(),
       ...(diagnostics?{diagnostics}:{}),
     };
     save({...current,attempt:request,sending:true,error:undefined});
@@ -85,11 +87,11 @@ export default function Feedback({me,kind,active,trail}:FormProps) {
     }
   }
 
-  return <div className="hc-feedback">
-    <button className="hc-back" onClick={home}><ArrowLeft size={16} aria-hidden/>Help center</button>
+  const content = <div className="hc-feedback">
+    <button className="hc-back" onClick={home}><ArrowLeft size={16} aria-hidden/>{backToPreview?"Back to preview":"Help center"}</button>
     {sent ? <section className="hc-confirm hc-surface" role="status">
       <Check aria-hidden size={27}/>
-      <h2 tabIndex={-1} ref={title}>{sample?"Preview complete":problem?"Problem report sent":"Feature request sent"}</h2>
+      <h2 tabIndex={-1} ref={title}>{sample?"Preview complete":backToPreview?"Feedback sent":problem?"Problem report sent":"Feature request sent"}</h2>
       <p>{sample?"No email was sent. This is a local example.":"The mail service accepted your message for Will. He can reply to your work email."}</p>
       <p>Reference <strong>{result.reference}</strong></p>
       {sample && <details><summary>View sample email</summary><pre>{sample}</pre></details>}
@@ -99,6 +101,7 @@ export default function Feedback({me,kind,active,trail}:FormProps) {
       <div className="hc-columns">
         <form className="hc-form hc-surface" onSubmit={submit}>
           <fieldset disabled={sending || uncertain}>
+            {backToPreview ? <p>This sends a real message to Will from your signed-in account. Sample forms and records stay out of the message.</p> :
             <label><span>{problem?"Where did this happen?":"Which area would this improve?"}</span>
               <span className="hc-select">
                 <select value={area} onChange={e=>change({area:e.target.value as Area})}>
@@ -108,16 +111,16 @@ export default function Feedback({me,kind,active,trail}:FormProps) {
                     .map(key=><option value={key} key={key}>{areas[key]}</option>)}
                 </select><ChevronDown size={16} aria-hidden/>
               </span>
-            </label>
-            <label><span>{problem?"What went wrong?":"What would you like to do?"}</span>
-              <textarea rows={4} maxLength={limit.message} required value={message} aria-describedby="hc-privacy"
-                placeholder={problem?"I expected… Instead…":"It would help if I could…"}
+            </label>}
+            <label><span>{backToPreview?"What worked well or felt confusing?":problem?"What went wrong?":"What would you like to do?"}</span>
+              <textarea rows={4} maxLength={limit.message-prefix.length} required value={message} aria-describedby="hc-privacy"
+                placeholder={backToPreview?"While trying the HR queue, I noticed…":problem?"I expected… Instead…":"It would help if I could…"}
                 onChange={e=>change({message:e.target.value})}/>
               <small className="hc-privacy" id="hc-privacy">Leave out employee names, HR details, passwords and report text.</small>
             </label>
-            <label><span>{problem?"How can we reproduce it?":"How would this help?"} <small>Optional</small></span>
+            <label><span>{backToPreview?"What would you change?":problem?"How can we reproduce it?":"How would this help?"} <small>Optional</small></span>
               <textarea rows={3} maxLength={limit.extra} value={extra}
-                placeholder={problem?"Which steps led to the problem?":"What would be easier for your team?"}
+                placeholder={backToPreview?"I’d like to be able to…":problem?"Which steps led to the problem?":"What would be easier for your team?"}
                 onChange={e=>change({extra:e.target.value})}/>
             </label>
             {problem && <div className="hc-log">
@@ -133,6 +136,7 @@ export default function Feedback({me,kind,active,trail}:FormProps) {
             </div>}
           </fieldset>
           <p className="hc-route"><Mail size={15} aria-hidden/>To Will Ramirez · Reply to {me.email}</p>
+          {backToPreview && dirty && !sending && <p className="hc-draft">Unsent feedback stays in this tab until you refresh or sign out.</p>}
           {error && <p className="hc-error" role="alert">{error}</p>}
           {uncertain && <div className="hc-warning" role="alert">
             <strong><CircleAlert size={16} aria-hidden/>Delivery unconfirmed · {result.reference}</strong>
@@ -152,18 +156,19 @@ export default function Feedback({me,kind,active,trail}:FormProps) {
                 {dirty?"Discard":"Cancel"}
               </button>}
             <button className="hc-primary" type="submit" disabled={!message.trim() || sending}>
-              <Send size={16} aria-hidden/>{sending?"Sending…":uncertain?"Retry with reference":problem?"Send report":"Send request"}
+              <Send size={16} aria-hidden/>{sending?"Sending…":uncertain?"Retry with reference":backToPreview?"Send feedback":"Send request"}
             </button>
           </div>}
         </form>
-        <aside className="hc-aside">
+        {!backToPreview && <aside className="hc-aside">
           <h3><ShieldCheck size={19} aria-hidden/>For Kalends support</h3>
           <p>{problem?"Tell us what happened in the app and what you expected to see.":"Describe the task first. A practical example helps us understand your idea."}</p>
           <p>This goes directly to Will. It won’t create an HR submission or notify your reviewer.</p>
           <p>For an urgent HR issue, use <b>New Update</b> and select <b>Urgent Flag</b>.</p>
           {dirty && !sending && <p className="hc-draft">Unsent text stays in this tab until you refresh or sign out.</p>}
-        </aside>
+        </aside>}
       </div>
     </>}
   </div>;
+  return backToPreview ? <PreviewFeedback close={backToPreview}>{content}</PreviewFeedback> : content;
 }

@@ -18,7 +18,8 @@ export function useDiagnostics(account:string, page:Page) {
       trail.recent = [...trail.recent.filter(item=>at-item.at<=1800000),{event,at}].slice(-8);
     };
     // Account is already a support area. Keep profile visits out of the event log.
-    if (page==="profile") trail.lastArea="account";
+    if (page==="preview") trail.lastArea="other";
+    else if (page==="profile") trail.lastArea="account";
     else {
       if (page!=="help" && page!=="faq") trail.lastArea=page;
       add(page==="faq"?"help":page);

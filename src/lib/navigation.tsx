@@ -6,7 +6,7 @@ import {
   ReactNode,
 } from "react";
 
-const PAGES = ["dashboard", "submissions", "analytics", "users", "territory", "help", "faq", "profile"] as const;
+const PAGES = ["dashboard", "submissions", "analytics", "users", "territory", "help", "faq", "profile", "preview"] as const;
 export type Page = typeof PAGES[number];
 
 interface NavState {

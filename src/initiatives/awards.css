@@ -1,0 +1,63 @@
+.aw-page {container-type:inline-size}
+.aw-intro {margin:13px 0 25px}
+.aw-intro h2,.aw-copy h3,.aw-history h3 {font:640 clamp(24px,3cqw,34px)/1.13 var(--k-display);letter-spacing:-.04em;color:var(--i-ink)}
+.aw-intro p,.aw-copy p,.aw-private {font-size:14px;line-height:1.6;color:var(--i-muted);margin-top:8px}
+.aw-cards {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,2cqw,24px)}
+.aw-card,.aw-stamp {
+  --aw-tint:var(--i-purple);
+  --aw-color:color-mix(in srgb,var(--aw-tint) 82%,black);
+  --aw-glint:color-mix(in srgb,var(--aw-tint) 60%,white);
+  --aw-dark:color-mix(in srgb,var(--aw-tint) 45%,black);
+  --aw-coin:color-mix(in srgb,var(--i-gold) 70%,gold);
+  --aw-shine:color-mix(in srgb,var(--aw-coin) 37%,white);
+  --aw-shade:color-mix(in srgb,var(--aw-coin) 60%,saddlebrown);
+}
+.aw-card[data-hero=true],.aw-stamp[data-hero=true] {--aw-tint:var(--i-pink)}
+.aw-card {display:flex;flex-direction:column;border-radius:21px;border:1px solid var(--i-edge);overflow:hidden;background:var(--i-surface)}
+.aw-art {display:grid;place-items:center;position:relative;isolation:isolate;overflow:hidden;padding:14px 0;
+  background:radial-gradient(ellipse at 56% 36%,color-mix(in srgb,var(--i-gold) 10%,transparent),transparent 52%),
+    linear-gradient(126deg,color-mix(in srgb,var(--aw-tint) 16%,transparent),color-mix(in srgb,var(--aw-tint) 5%,transparent))}
+.aw-art::before,.aw-art::after {content:"";position:absolute;border-radius:50%;width:74%;aspect-ratio:1;z-index:-1;
+  border:1px solid color-mix(in srgb,var(--aw-tint) 14%,transparent);
+  box-shadow:0 0 0 11px color-mix(in srgb,var(--aw-tint) 4%,transparent),0 0 0 27px color-mix(in srgb,var(--aw-tint) 3%,transparent)}
+.aw-art::before {bottom:33%;right:61%}
+.aw-art::after {top:34%;left:68%}
+.aw-art .aw-medal {width:clamp(138px,19cqw,208px);filter:drop-shadow(0 8px 7px color-mix(in srgb,var(--aw-dark) 22%,transparent))}
+.aw-copy {padding:clamp(21px,3cqw,34px);display:flex;flex-direction:column;align-items:flex-start;flex:1}
+.aw-copy h3 {font-size:clamp(23px,2.6cqw,30px);margin:9px 0 0}
+.aw-value {color:var(--aw-tint);font-size:13px;font-weight:650;letter-spacing:.025em}
+.aw-copy p {margin-bottom:24px;max-width:45ch}
+.aw-copy button {margin-top:auto;min-height:44px}
+.aw-private {display:flex;gap:7px;align-items:center;margin-top:18px;font-size:13px}
+.aw-private svg {flex:none}
+.aw-list,.aw-history,.aw-mail {border:1px solid var(--i-line);background:var(--i-surface);border-radius:16px;overflow-wrap:anywhere}
+.aw-list>li+li,.aw-history>div {border-top:1px solid var(--i-line)}
+.aw-list button {width:100%;text-align:left;display:grid;grid-template-columns:42px minmax(0,1fr) auto minmax(115px,24%) 18px;align-items:center;
+  gap:16px;padding:17px;border-radius:14px;color:var(--i-muted);font-size:13px}
+.aw-list button:hover {background:var(--i-soft)}
+.aw-list button span strong {color:var(--i-ink);font-size:15px}
+.aw-list small,.aw-mail small,.aw-history small {display:block;color:var(--i-muted);font-size:13px;margin-top:3px}
+.aw-stage {font-weight:580;color:var(--i-blue)}
+.aw-stage[data-stage="1"] {color:var(--i-gold)}
+.aw-stage[data-stage="3"] {color:var(--i-green)}
+.aw-stage[data-stage="4"] {color:var(--i-muted)}
+.aw-history {margin-top:18px}
+.aw-history h3 {padding:18px;font-size:18px}
+.aw-history>div {display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;padding:15px 18px}
+.aw-history span {flex:1;color:var(--i-muted)}
+.aw-mail {line-height:1.55;padding:18px;margin:12px 0;background:var(--i-soft);font-size:14px}
+.aw-mail p {margin-block:13px}
+@container (max-width:660px) {
+  .aw-cards {grid-template-columns:minmax(0,1fr)}
+  .aw-art {padding:0}
+  .aw-art .aw-medal {width:126px}
+  .aw-copy {padding:18px 20px 20px}
+  .aw-copy p {margin-bottom:16px}
+  .aw-copy button {width:100%}
+  .aw-history>div {display:grid}
+}
+@media(max-width:750px) {
+  .aw-list button {grid-template-columns:35px 1fr 16px;gap:5px 10px;padding:14px 12px}
+  .aw-list button>span:nth-child(3),.aw-stage {grid-column:2}
+  .aw-list button>svg {grid-column:3;grid-row:1/4}
+}

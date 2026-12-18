@@ -22,6 +22,7 @@ export default function AppShell({ children, onNewUpdate }: {
   const workspace = useWorkspaceMemory(appUser);
   const desktop = useDesktopLayout();
   const mobile = !!workspace && !desktop;
+  const preview = page === "preview";
   const main = useRef<HTMLElement>(null);
   const shell = useRef<HTMLDivElement>(null);
   const previous = useRef(params);
@@ -94,11 +95,11 @@ export default function AppShell({ children, onNewUpdate }: {
         "--km-selected": theme.navActiveBg, "--km-cta": theme.ctaBg, "--km-cta-ink": theme.ctaText,
         "--km-shadow": theme.notifShadow, "--km-danger": theme.badgeRejectedText,
       } as CSSProperties}>
-        {!workspace ? <Sidebar /> : desktop && <WorkspaceNav />}
+        {!preview && (!workspace ? <Sidebar /> : desktop && <WorkspaceNav />)}
         <div className="flex-1 flex flex-col min-w-0">
-          <Header mobile={mobile} onNewUpdate={onNewUpdate} />
+          {!preview && <Header mobile={mobile} onNewUpdate={onNewUpdate} />}
           {!workspace && <Activity />}
-          <main ref={main} className="k-content" tabIndex={-1}>
+          <main ref={main} className={preview ? "k-content ih-content" : "k-content"} tabIndex={-1}>
             {children}
           </main>
         </div>
